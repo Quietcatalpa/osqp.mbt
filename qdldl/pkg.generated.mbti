@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/qdldl"
+
+import {
+  "Quietcatalpa/osqp/csc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn etree(Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32]) -> Int32
+
+pub fn factor(Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Double], FixedArray[Int32], FixedArray[Int32], FixedArray[Double], FixedArray[Double], FixedArray[Double], FixedArray[Int32], FixedArray[Int32], FixedArray[Bool], FixedArray[Int32], FixedArray[Double]) -> Int32
+
+pub fn lsolve(Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Double], FixedArray[Double]) -> Unit
+
+pub fn ltsolve(Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Double], FixedArray[Double]) -> Unit
+
+pub fn solve(Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Double], FixedArray[Double], FixedArray[Double]) -> Unit
+
+pub let unknown : Int32
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror QdldlError {
+  NotSquare(Int32, Int32)
+  NotUpperTriangular
+  TooManyNonzeros
+  ZeroPivot
+  PatternChanged
+}
+
+// Types and methods
+pub struct LdlFactorization {
+  n : Int32
+  etree : FixedArray[Int32]
+  lnz : FixedArray[Int32]
+  lp : FixedArray[Int32]
+  li : FixedArray[Int32]
+  lx : FixedArray[Double]
+  d : FixedArray[Double]
+  dinv : FixedArray[Double]
+  // private fields
+}
+pub fn LdlFactorization::new(@csc.CscMatrix) -> Self raise QdldlError
+pub fn LdlFactorization::nnz_l(Self) -> Int32
+pub fn LdlFactorization::positive_pivots(Self) -> Int32
+pub fn LdlFactorization::refactor(Self, @csc.CscMatrix) -> Unit raise QdldlError
+pub fn LdlFactorization::solve_in_place(Self, FixedArray[Double]) -> Unit
+
+// Type aliases
+
+// Traits
