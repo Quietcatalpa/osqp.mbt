@@ -50,6 +50,7 @@ pub fn CscMatrix::symperm(Self, FixedArray[Int32], a_to_c? : FixedArray[Int32]) 
 pub fn CscMatrix::to_dense(Self) -> Array[Array[Double]]
 pub fn CscMatrix::transpose(Self) -> Self
 pub fn CscMatrix::triu(Self) -> Self
+pub fn CscMatrix::unchecked(Int32, Int32, FixedArray[Int32], FixedArray[Int32], FixedArray[Double]) -> Self
 pub fn CscMatrix::update_values(Self, FixedArray[Double], idx? : FixedArray[Int32]) -> Unit
 pub fn CscMatrix::vstack(Self, Self) -> Self raise CscError
 pub fn CscMatrix::zeros(Int32, Int32) -> Self

@@ -1,11 +1,106 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "Quietcatalpa/osqp"
 
+import {
+  "Quietcatalpa/osqp/csc",
+  "moonbitlang/core/debug",
+}
+
 // Values
+pub let infty : Double
 
 // Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror OsqpError {
+  InvalidData(String)
+  InvalidSettings(String)
+  NonConvexProblem
+}
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AdaptiveRho {
+  Disabled
+  Iterations
+  KktError
+}
+
+pub struct Info {
+  mut status : Status
+  mut iter : Int32
+  mut obj_val : Double
+  mut dual_obj_val : Double
+  mut duality_gap : Double
+  mut prim_res : Double
+  mut dual_res : Double
+  mut rho_updates : Int32
+  mut rho_estimate : Double
+  mut rel_kkt_error : Double
+  mut primdual_int : Double
+  mut status_polish : Int32
+}
+
+pub(all) struct Settings {
+  mut rho : Double
+  mut sigma : Double
+  mut scaling : Int32
+  mut adaptive_rho : AdaptiveRho
+  mut adaptive_rho_interval : Int32
+  mut adaptive_rho_tolerance : Double
+  mut adaptive_rho_fraction : Double
+  mut max_iter : Int32
+  mut eps_abs : Double
+  mut eps_rel : Double
+  mut eps_prim_inf : Double
+  mut eps_dual_inf : Double
+  mut alpha : Double
+  mut rho_is_vec : Bool
+  mut scaled_termination : Bool
+  mut check_termination : Int32
+  mut check_dualgap : Bool
+  mut warm_starting : Bool
+  mut polishing : Bool
+  mut delta : Double
+  mut polish_refine_iter : Int32
+}
+pub fn Settings::new() -> Self
+
+pub struct Solution {
+  x : FixedArray[Double]
+  y : FixedArray[Double]
+  prim_inf_cert : FixedArray[Double]
+  dual_inf_cert : FixedArray[Double]
+}
+
+pub struct Solver {
+  n : Int32
+  m : Int32
+  settings : Settings
+  info : Info
+  solution : Solution
+  // private fields
+}
+pub fn Solver::cold_start(Self) -> Unit
+pub fn Solver::setup(@csc.CscMatrix, FixedArray[Double], @csc.CscMatrix, FixedArray[Double], FixedArray[Double], settings? : Settings) -> Self raise OsqpError
+pub fn Solver::solve(Self) -> Unit raise OsqpError
+pub fn Solver::update_data_mat(Self, px? : FixedArray[Double], ax? : FixedArray[Double]) -> Unit raise OsqpError
+pub fn Solver::update_data_vec(Self, q? : FixedArray[Double], l? : FixedArray[Double], u? : FixedArray[Double]) -> Unit raise OsqpError
+pub fn Solver::update_rho(Self, Double) -> Unit raise OsqpError
+pub fn Solver::warm_start(Self, x? : FixedArray[Double], y? : FixedArray[Double]) -> Unit raise OsqpError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Status {
+  Solved
+  SolvedInaccurate
+  PrimalInfeasible
+  PrimalInfeasibleInaccurate
+  DualInfeasible
+  DualInfeasibleInaccurate
+  MaxIterReached
+  NonConvex
+  Unsolved
+}
+pub fn Status::message(Self) -> String
 
 // Type aliases
 

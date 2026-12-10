@@ -1,1 +1,11 @@
+import {
+  "Quietcatalpa/osqp/csc",
+  "Quietcatalpa/osqp/qdldl",
+  "Quietcatalpa/osqp/amd",
+  "moonbitlang/core/double",
+}
 
+import {
+  "Quietcatalpa/osqp/csc",
+  "moonbitlang/core/double",
+} for "test"

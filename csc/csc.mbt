@@ -711,3 +711,16 @@ pub fn CscMatrix::row_norm_inf_sym_triu(
     }
   }
 }
+
+///|
+/// Wraps raw CSC arrays without checking them. For internal callers that
+/// build matrices whose consistency is guaranteed by construction.
+pub fn CscMatrix::unchecked(
+  m : Int32,
+  n : Int32,
+  p : FixedArray[Int32],
+  i : FixedArray[Int32],
+  x : FixedArray[Double],
+) -> CscMatrix {
+  { m, n, p, i, x, }
+}
