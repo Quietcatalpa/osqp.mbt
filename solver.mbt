@@ -1149,13 +1149,11 @@ pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
   }
   self.info.rho_estimate = self.compute_rho_estimate()
   if s.polishing && self.info.status == Solved {
-    self.polish()
+    if !self.polish() {
+      // the reduced KKT matrix was not quasi-definite: like OSQP, leave the
+      // stored solution untouched
+      return
+    }
   }
   self.store_solution()
-}
-
-///|
-/// Placeholder until polishing lands: records that it was not performed.
-fn Solver::polish(self : Solver) -> Unit {
-  self.info.status_polish = 0
 }

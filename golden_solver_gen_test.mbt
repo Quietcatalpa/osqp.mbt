@@ -16,6 +16,7 @@ test "golden osqp docs_example" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -71,6 +72,7 @@ test "golden osqp random_qp_5x8" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -156,6 +158,7 @@ test "golden osqp random_qp_10x15" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="primal infeasible",
@@ -325,6 +328,7 @@ test "golden osqp random_qp_30x40" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -663,6 +667,7 @@ test "golden osqp random_qp_60x90" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -923,6 +928,7 @@ test "golden osqp random_qp_tight_eps" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1047,6 +1053,7 @@ test "golden osqp random_lp_20x10" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1186,6 +1193,7 @@ test "golden osqp portfolio_40_assets" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1270,6 +1278,7 @@ test "golden osqp primal_infeasible" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="primal infeasible",
@@ -1300,6 +1309,7 @@ test "golden osqp dual_infeasible_lp" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="dual infeasible",
@@ -1395,6 +1405,7 @@ test "golden osqp variant_scalar_rho" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1511,6 +1522,7 @@ test "golden osqp variant_no_scaling" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1627,6 +1639,7 @@ test "golden osqp variant_scaled_termination" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1744,6 +1757,7 @@ test "golden osqp variant_no_dualgap" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1863,6 +1877,7 @@ test "golden osqp variant_alpha_1" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -1979,6 +1994,7 @@ test "golden osqp variant_no_adaptive_rho" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2098,6 +2114,7 @@ test "golden osqp variant_kkt_error_rho" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2215,6 +2232,7 @@ test "golden osqp variant_max_iter_30" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="maximum iterations reached",
@@ -2332,6 +2350,7 @@ test "golden osqp variant_check_every_7" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2436,6 +2455,7 @@ test "golden osqp sequence_updates" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2474,6 +2494,7 @@ test "golden osqp sequence_updates" {
     -1.175927, -1.505793, -1.705511, -1.922499,
   ])
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2521,6 +2542,7 @@ test "golden osqp sequence_updates" {
     ],
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2559,6 +2581,7 @@ test "golden osqp sequence_updates" {
     -0.9,
   ])
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2603,6 +2626,7 @@ test "golden osqp sequence_updates" {
     7.17368674, -0.60381839, 0.97223199, 2.21463456, -0.81088747, 10.69689715,
   ])
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2705,6 +2729,7 @@ test "golden osqp cold_start_each_solve" {
     settings=s,
   )
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2743,6 +2768,7 @@ test "golden osqp cold_start_each_solve" {
     -1.175927, -1.505793, -1.705511, -1.922499,
   ])
   solver.solve()
+  assert_eq(solver.info.status_polish, 0)
   check_solve(
     solver,
     status="solved",
@@ -2761,6 +2787,659 @@ test "golden osqp cold_start_each_solve" {
       0.0, -1.840456165648816, 0.0, -2.2627709025953697, 0.0, 0.0, 2.2754278005325027e-16,
       1.12286810407699, 6.662901542251101, 0.0, 0.0, 3.069627078511342, 0.0, -0.8530293624095299,
       -0.19311918948825488, 15.725025535648081, 0.9762094955255133, 0.0,
+    ],
+    prim_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+  )
+}
+
+///|
+test "golden osqp polish_docs_example" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  let p = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 0, 1], [4.0, 1.0, 2.0])
+  let a = @csc.CscMatrix::new(3, 2, [0, 2, 4], [0, 1, 0, 2], [
+    1.0, 1.0, 1.0, 1.0,
+  ])
+  let solver = @osqp.Solver::setup(
+    p,
+    [1.0, 1.0],
+    a,
+    [1.0, 0.0, 0.0],
+    [1.0, 0.7, 0.7],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=25,
+    rho_updates=0,
+    values=[
+      1.8799999999999997, 1.8800000000000001, -4.440892098500625e-16, 0.0, 0.0, 0.213709643167746,
+      201.32349139069098, 0.0,
+    ],
+    x=[0.3, 0.7],
+    y=[-2.9, 0.0, 0.19999999999999948],
+    prim_cert=[@double.not_a_number, @double.not_a_number, @double.not_a_number],
+    dual_cert=[@double.not_a_number, @double.not_a_number],
+  )
+}
+
+///|
+test "golden osqp polish_random_qp" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  let p = @csc.CscMatrix::new(
+    20,
+    20,
+    [
+      0, 1, 2, 3, 5, 7, 9, 14, 20, 26, 27, 30, 38, 46, 53, 62, 67, 74, 87, 100, 114,
+    ],
+    [
+      0, 1, 2, 2, 3, 1, 4, 0, 5, 0, 2, 3, 4, 6, 0, 2, 3, 5, 6, 7, 0, 2, 3, 6, 7,
+      8, 9, 0, 7, 10, 0, 2, 3, 5, 6, 7, 10, 11, 2, 3, 4, 5, 6, 7, 11, 12, 0, 2, 7,
+      10, 11, 12, 13, 0, 2, 5, 7, 8, 10, 11, 12, 14, 0, 7, 10, 13, 15, 2, 3, 6, 7,
+      8, 11, 16, 0, 2, 3, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 0, 3, 6, 7, 8, 10,
+      11, 12, 13, 14, 15, 17, 18, 0, 1, 2, 3, 4, 5, 7, 8, 11, 12, 14, 16, 17, 19,
+    ],
+    [
+      6.03428875, 0.13744723, 8.65507128, -0.03862906, 0.10370052, -0.99571986, 8.15872238,
+      -0.81820437, 1.28462037, 0.90989161, -0.67651371, 0.07940718, 0.54209742, 6.24717871,
+      1.87707432, 0.63857324, -0.17995399, -0.45862362, -4.87940178, 10.76307142,
+      -0.5073125, 0.28035244, -0.70606416, -1.48047526, 1.68426097, 8.11301788, 0.01,
+      1.94423834, 0.43666863, 3.64223068, -0.19076847, -4.17625977, -0.00053609,
+      0.1647019, -1.98001088, 2.87989562, 0.81649544, 5.89266311, -2.93365279, 0.00017709,
+      0.13385794, -0.77780046, 0.88215191, -0.37668584, 1.5699685, 4.44444925, -1.02511938,
+      -1.39374476, -0.55855637, -0.5785422, 3.68032885, 0.72726374, 5.88535164, -0.39430156,
+      -0.38715581, -0.95235546, 0.67755305, -2.5939028, 1.18180178, 0.68561804, 0.8586949,
+      5.22427372, -0.71541428, -0.38980748, -0.40375527, 0.21288406, 0.15856835,
+      -0.15531957, -0.23055206, 0.07663005, 0.39121337, 1.7301335, 0.03564972, 1.21239902,
+      -1.76860926, 0.49601656, 0.20743599, -0.36340765, -1.94170958, -0.06426567,
+      0.51113506, -0.72582986, 0.62125671, 0.25527076, -0.0677907, -0.51834918, 3.78327106,
+      -3.87577373, 0.00022907, 0.88696671, -2.86768188, 0.26112311, -3.76396481,
+      -1.09433992, 0.19929721, 1.18078835, -1.0865987, 0.82405314, -0.08038209, 5.79314988,
+      -0.19148053, -0.73081355, -0.52774588, -0.00725778, 5.70970091, 0.77316146,
+      0.2828694, 0.05267371, 0.60145861, -0.59417557, -0.36762229, 0.01815367, -0.43837795,
+      5.26569867,
+    ],
+  )
+  let a = @csc.CscMatrix::new(
+    30,
+    20,
+    [
+      0, 9, 13, 15, 20, 23, 32, 38, 43, 46, 56, 59, 64, 69, 76, 83, 88, 99, 106,
+      112, 120,
+    ],
+    [
+      6, 7, 8, 14, 16, 25, 26, 27, 29, 0, 10, 20, 24, 1, 22, 1, 11, 14, 15, 19, 1,
+      4, 25, 3, 6, 7, 10, 14, 22, 27, 28, 29, 2, 3, 7, 9, 23, 29, 9, 11, 18, 26,
+      28, 7, 21, 28, 1, 2, 3, 5, 6, 7, 15, 21, 28, 29, 1, 6, 8, 4, 6, 14, 17, 25,
+      0, 6, 20, 27, 28, 6, 9, 10, 13, 14, 18, 23, 8, 13, 16, 18, 20, 25, 28, 2, 20,
+      23, 24, 29, 0, 2, 10, 12, 13, 14, 18, 20, 24, 26, 27, 1, 3, 4, 5, 7, 20, 21,
+      0, 8, 9, 13, 24, 26, 1, 3, 5, 8, 9, 20, 21, 24,
+    ],
+    [
+      1.099685, -0.691111, -0.778144, -2.680663, -0.221135, -0.458639, -0.089568,
+      0.311174, -0.50825, -1.204132, 0.087815, 0.354944, 0.37406, 0.843729, -0.803596,
+      0.71405, -0.105721, 0.498335, 1.280364, 0.145382, -0.756558, -0.176191, 0.779602,
+      0.668397, 0.72049, 1.06234, -0.229545, -0.650278, -0.097127, -0.29291, -0.523065,
+      -0.93028, -0.078319, -0.375712, -0.248933, 1.382334, -0.122116, -0.815205,
+      -0.417773, -1.385137, 1.703685, 0.681498, 0.566076, 0.653748, -1.184486, -0.109557,
+      -3.461019, -0.174563, -2.108962, 0.006515, 0.145317, 0.435333, -0.877504, -0.553647,
+      -0.355799, 2.209194, 0.37163, -0.046409, 1.72772, 0.367021, 1.186015, 1.122358,
+      0.915515, -1.139953, 1.215882, -0.856143, -0.368106, 1.136307, -0.903185, -0.486294,
+      0.180133, -0.302907, -1.056711, -0.13264, -1.133788, 0.643491, 0.025358, -1.19979,
+      -0.707412, 0.116739, 1.692606, 1.421277, 0.703709, 0.527641, -0.539319, -1.674766,
+      -0.029906, -0.459929, -2.374219, 0.80292, -0.476987, 1.202331, -0.492697, -0.213801,
+      -0.947767, 0.968304, 0.961031, -0.013823, 0.553813, -0.434457, 0.276162, 0.894419,
+      0.539611, 0.435442, 0.579995, 0.906228, 0.638168, -0.608899, 0.876671, -0.08625,
+      0.21987, -0.806298, -0.603338, -0.244803, 0.631569, 0.225662, 0.278833, -0.436392,
+      -0.949033, 0.996593,
+    ],
+  )
+  let solver = @osqp.Solver::setup(
+    p,
+    [
+      0.274909, 0.060226, 0.995823, -0.671194, -0.849128, -0.488503, -1.201265, -1.569123,
+      1.021294, -1.262962, 1.389467, -0.926234, -0.560308, 0.44917, 1.494198, -0.59459,
+      0.41011, -1.212317, -0.404526, -0.747166,
+    ],
+    a,
+    [
+      0.526798, -2.059941, @double.neg_infinity, 1.360602, -0.153655, @double.neg_infinity,
+      2.309982, -0.266291, -3.324845, @double.neg_infinity, 0.110428, -0.963589,
+      @double.neg_infinity, 3.256547, -1.188475, -0.676076, @double.neg_infinity,
+      1.20589, 3.534435, @double.neg_infinity, -2.211688, -0.622059, 0.771057, @double.neg_infinity,
+      -0.224082, -2.96202, @double.neg_infinity, 1.713874, -2.749235, -1.670507,
+    ],
+    [
+      1.837194, -2.059941, 0.206499, @double.infinity, 0.421273, @double.infinity,
+      3.706618, 0.644513, -3.324845, -1.17047, @double.infinity, -0.529692, @double.infinity,
+      5.125394, -0.47327, -0.676076, 0.89803, @double.infinity, 4.72341, @double.infinity,
+      -1.338724, 0.842044, 0.771057, -0.241062, @double.infinity, -1.940783, @double.infinity,
+      2.665574, -1.602079, -1.670507,
+    ],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=125,
+    rho_updates=1,
+    values=[
+      26.43193040932162, 26.43193040932162, 0.0, 5.471162350041231e-16, 3.926074576554583e-15,
+      3.110262085064662, 2388.9150531364894, 3.926074576554583e-15,
+    ],
+    x=[
+      0.7651947724117549, 2.407097984220077, -1.08742651019108, -0.6224480615065966,
+      1.156207972860204, 1.0583524033843457, -0.5386268444304358, 0.42991980685703923,
+      -0.14380095000361418, -0.13775901856040754, -1.3955883705284107, 1.3171712096470292,
+      1.7870963118920047, -2.173360342225246, -0.6963481509113608, 0.9388135615838723,
+      -0.4422481316115975, 0.15826692457377373, 0.31711015790866837, -0.4762932396054336,
+    ],
+    y=[
+      -0.3422404996466878, 4.669480172800147, 0.09963117615194762, -9.591596434524307,
+      6.112726859882199, 0.0, 0.0, 1.5366986786091847, 0.15318599333749197, 0.5409256882305967,
+      0.0, 0.569878755821311, 0.0, 0.0, -0.637949885777769, -1.8601529404389623,
+      0.0, -6.462504312497107, -3.615578391834122, 0.0, 0.0, 2.7149820565749363,
+      -13.563795177008888, 0.0, 0.0, 1.5325083541432258, 0.0, -8.082868020258612,
+      0.0, -1.6221060329694104,
+    ],
+    prim_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+  )
+}
+
+///|
+test "golden osqp polish_portfolio" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  let p = @csc.CscMatrix::new(
+    29,
+    29,
+    [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      22, 23, 24, 25, 26, 27, 28, 29,
+    ],
+    [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      22, 23, 24, 25, 26, 27, 28,
+    ],
+    [
+      0.025032, 0.149414, 0.048544, 0.042006, 0.095721, 0.009189, 0.170344, 0.058827,
+      0.191899, 0.168508, 0.039479, 0.008791, 0.099925, 0.193809, 0.17179, 0.052253,
+      0.122696, 0.180926, 0.103625, 0.035284, 0.095063, 0.125403, 0.085523, 0.184277,
+      0.050227, 1.0, 1.0, 1.0, 1.0,
+    ],
+  )
+  let a = @csc.CscMatrix::new(
+    30,
+    29,
+    [
+      0, 4, 7, 11, 15, 19, 22, 27, 31, 36, 40, 45, 47, 51, 56, 60, 63, 67, 70, 75,
+      78, 81, 86, 91, 95, 100, 101, 102, 103, 104,
+    ],
+    [
+      1, 2, 4, 5, 2, 4, 6, 1, 3, 4, 7, 0, 2, 4, 8, 0, 2, 4, 9, 1, 4, 10, 0, 1, 3,
+      4, 11, 2, 3, 4, 12, 1, 2, 3, 4, 13, 0, 3, 4, 14, 0, 1, 2, 4, 15, 4, 16, 2,
+      3, 4, 17, 0, 1, 2, 4, 18, 0, 3, 4, 19, 2, 4, 20, 0, 2, 4, 21, 3, 4, 22, 1,
+      2, 3, 4, 23, 1, 4, 24, 3, 4, 25, 0, 1, 3, 4, 26, 0, 1, 3, 4, 27, 1, 3, 4, 28,
+      0, 1, 3, 4, 29, 0, 1, 2, 3,
+    ],
+    [
+      0.219439, -0.799047, 1.0, 1.0, 0.594613, 1.0, 1.0, 0.709742, -0.250843, 1.0,
+      1.0, -2.187705, -1.818663, 1.0, 1.0, 0.142171, 0.754972, 1.0, 1.0, 0.171765,
+      1.0, 1.0, 1.158365, 1.109811, -0.169278, 1.0, 1.0, 1.107934, 0.223912, 1.0,
+      1.0, -0.318265, 0.353586, -0.855995, 1.0, 1.0, 0.487075, 0.124617, 1.0, 1.0,
+      2.608281, -1.179496, 1.878798, 1.0, 1.0, 1.0, 1.0, -0.693532, -1.202093, 1.0,
+      1.0, -0.064803, -0.137738, 0.669472, 1.0, 1.0, 0.053076, -0.583503, 1.0, 1.0,
+      0.837026, 1.0, 1.0, -1.191314, -1.031324, 1.0, 1.0, 1.382115, 1.0, 1.0, -1.652579,
+      1.242952, -0.104308, 1.0, 1.0, 1.280155, 1.0, 1.0, 0.589595, 1.0, 1.0, 0.00295,
+      0.862848, -0.690403, 1.0, 1.0, -1.466101, 1.120511, -1.577801, 1.0, 1.0, -3.065293,
+      1.473241, 1.0, 1.0, -1.381978, 0.188683, 0.851762, 1.0, 1.0, -1.0, -1.0, -1.0,
+      -1.0,
+    ],
+  )
+  let solver = @osqp.Solver::setup(
+    p,
+    [
+      -1.638588, -0.058564, -6.614108, -0.508986, 0.09927, -4.648996, -0.568852,
+      -1.476786, -2.91989, 1.12908, 1.34647, -1.015002, -0.44667, -0.629934, -3.090982,
+      1.711208, -1.159798, 0.798474, 2.513792, 0.345528, -3.857004, 3.20697, 1.751016,
+      1.780672, 2.252306, 0.0, 0.0, 0.0, 0.0,
+    ],
+    a,
+    [
+      0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ],
+    [
+      0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+      1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+    ],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, -1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=75,
+    rho_updates=1,
+    values=[
+      -6.3065079487957325, -6.306508041391586, 9.259585350422351e-08, 2.3762225242584423e-08,
+      6.363171595276107e-10, 24.197894560529182, 844.0520896607986, 3.9474283196394033,
+    ],
+    x=[
+      3.040353591515705e-09, 4.856461051619945e-10, 1.0000000017098576, 9.634554639480383e-10,
+      7.283894434132216e-10, -2.3762225242584423e-08, 8.860141415970223e-10, 8.822297785747386e-10,
+      3.041609192970773e-10, 6.661120475375701e-10, 1.1940643853347355e-09, 3.081277296609002e-09,
+      8.679324745232028e-10, 3.416930128075244e-10, 4.810176476137899e-10, 1.047623548111499e-09,
+      6.512951419811323e-10, 6.546702856974148e-10, 1.7541173549359588e-10, 2.2578247850665658e-09,
+      1.0445792546036316e-09, 7.406291401387471e-10, 2.6801426846934796e-10, 3.181507584299727e-10,
+      9.681080404405126e-10, -3.6209663464860585e-11, 0.7097419999796438, 3.3229500127128904e-11,
+      -0.2508430000199159,
+    ],
+    y=[
+      -3.634285527387216e-11, 0.7097419999795921, 3.337623501408257e-11, -0.250843000020241,
+      4.619127748645763, -3.13628482343118, -4.560563748739457, 1.379780334065771,
+      -4.110141748707009, -4.718397748736925, -0.09204058369022344, -4.8804174288528,
+      -3.0861749909156155, -1.6880720648960046, -5.716948446608101, -5.128459898655375,
+      -3.604125748675323, -4.473994363134232, -3.891435305144717, -1.6745133917685726,
+      -6.330335748730013, -3.4593297487359345, -5.070907875792559, -5.986179955768488,
+      -5.873235518711535, -0.61422797014969, -8.611679973681317, -7.561197803137411,
+      -3.854680372169601, -6.7916914631450975,
+    ],
+    prim_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number,
+    ],
+  )
+}
+
+///|
+test "golden osqp polish_lp" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  s.polish_refine_iter = 5
+  let p = @csc.CscMatrix::new(
+    15,
+    15,
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [],
+    [],
+  )
+  let a = @csc.CscMatrix::new(
+    23,
+    15,
+    [0, 4, 5, 8, 12, 16, 20, 25, 29, 32, 36, 41, 43, 48, 49, 51],
+    [
+      0, 2, 5, 8, 9, 2, 5, 10, 0, 5, 7, 11, 2, 5, 7, 12, 1, 2, 4, 13, 0, 3, 5, 7,
+      14, 2, 3, 7, 15, 2, 6, 16, 0, 1, 6, 17, 0, 1, 3, 5, 18, 4, 19, 2, 4, 6, 7,
+      20, 21, 1, 22,
+    ],
+    [
+      -0.224426, 1.885438, 0.427064, 1.0, 1.0, -0.153077, -0.143033, 1.0, -0.368205,
+      -0.337447, 0.476089, 1.0, 0.065766, -1.563579, -0.535241, 1.0, -0.9724, 0.787918,
+      -1.143453, 1.0, -0.148967, 0.114415, -0.357513, 1.071779, 1.0, 1.952302, 0.140667,
+      0.910324, 1.0, 0.069702, -1.314998, 1.0, -1.385293, -0.01939, 0.406165, 1.0,
+      0.448115, -0.030408, 0.944897, -2.357328, 1.0, 0.532343, 1.0, 0.360523, 0.577813,
+      -0.727821, 1.527085, 1.0, 1.0, 1.750779, 1.0,
+    ],
+  )
+  let solver = @osqp.Solver::setup(
+    p,
+    [
+      0.064778, 0.795461, 0.167906, -1.706277, -0.492682, -2.319321, 0.160233, -0.290538,
+      -1.392198, 0.602148, -0.515141, -0.075864, 0.678651, 0.00881, 1.724557,
+    ],
+    a,
+    [
+      -1.575783, -1.026265, @double.neg_infinity, -0.238844, -0.380275, @double.neg_infinity,
+      -1.082804, -0.711105, -2.0, -2.0, -2.0, -2.0, -2.0, -2.0, -2.0, -2.0, -2.0,
+      -2.0, -2.0, -2.0, -2.0, -2.0, -2.0,
+    ],
+    [
+      0.185343, -1.026265, -0.809148, @double.infinity, 0.309809, @double.infinity,
+      0.153778, 0.630302, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0,
+      2.0, 2.0, 2.0, 2.0,
+    ],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, -1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=50,
+    rho_updates=0,
+    values=[
+      -13.234497141025873, -13.232009746234127, -0.002487394791746914, 0.006286026003212414,
+      0.0010044288092853355, 0.1398695524265314, 160.8619169911681, 330981.1508075805,
+    ],
+    x=[
+      -1.9987143997434667, -1.9999999995833808, -2.0002102605958703, 2.0000170207246244,
+      1.999690723579061, 0.2575292107439928, 1.0339674842603226, 1.484343717705566,
+      1.995290029647916, 0.19515173147614948, 1.999533393025171, 2.001859490480462,
+      -1.9997342332643977, -2.0000789366305494, -0.4062512300867061,
+    ],
+    y=[
+      0.25603860382027954, -0.9853716202805887, 0.2018054397119108, 0.0, -1.0506958942028337,
+      0.0, -0.6567101428938792, -0.11297783264592709, -0.3878079255273035, -0.795460999999478,
+      -0.1370142283555969, 1.8543391971221617, 0.41893970117621027, 0.0, 0.0, 0.0,
+      0.5145592339677184, 0.0, 0.37093832759871653, 0.6351946025907049, -0.4497414412565146,
+      -0.008810338862240714, 0.0,
+    ],
+    prim_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+  )
+}
+
+///|
+test "golden osqp polish_no_refinement" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  s.polish_refine_iter = 0
+  let p = @csc.CscMatrix::new(
+    10,
+    10,
+    [0, 1, 2, 5, 8, 12, 15, 22, 27, 31, 38],
+    [
+      0, 1, 0, 1, 2, 1, 2, 3, 0, 2, 3, 4, 2, 3, 5, 0, 1, 2, 3, 4, 5, 6, 0, 2, 4,
+      6, 7, 2, 4, 6, 8, 2, 3, 4, 5, 6, 8, 9,
+    ],
+    [
+      0.10981477, 0.06074421, 0.39311584, 0.52863983, 10.38845561, 0.08468517, -1.39710534,
+      2.85456446, 0.34567475, -0.64472234, 2.26809189, 7.37374353, -1.42070663, 0.88657528,
+      1.91228185, 0.37738386, 0.36951764, 3.41590289, 3.00572284, 2.90179386, -0.63594492,
+      11.93760296, -0.01122597, -0.04421296, -0.03887736, -0.04244362, 0.01126256,
+      0.70364528, -0.75053213, -0.61076338, 1.71938905, 0.25766498, -0.51359233,
+      0.6030208, -1.24533313, 0.95941439, -0.52614946, 1.25980304,
+    ],
+  )
+  let a = @csc.CscMatrix::new(
+    12,
+    10,
+    [0, 7, 10, 11, 13, 17, 21, 23, 27, 30, 36],
+    [
+      0, 2, 5, 6, 8, 10, 11, 0, 3, 6, 5, 7, 8, 0, 5, 7, 9, 2, 4, 8, 9, 1, 4, 2, 4,
+      6, 10, 0, 7, 10, 1, 2, 3, 8, 10, 11,
+    ],
+    [
+      -0.47246, -0.11793, 0.884237, 0.213523, 0.320984, 1.718566, -0.251196, -0.231649,
+      0.280745, 1.176528, 0.122252, 1.507477, -0.168971, -0.20417, -0.68434, -1.121412,
+      1.889814, 0.038983, 0.2751, 1.24088, -0.307017, 0.092866, 0.463624, 0.11381,
+      -0.593495, -0.657023, -1.04864, 0.878819, -1.554448, 1.429575, -0.130546, 1.522727,
+      -0.067614, 0.577511, -0.647919, -0.3734,
+    ],
+  )
+  let solver = @osqp.Solver::setup(
+    p,
+    [
+      1.39799, 0.749901, 0.449917, 0.390422, 0.426996, -0.638673, -0.321175, 0.525794,
+      1.311267, -1.36083,
+    ],
+    a,
+    [
+      -1.235609, -0.683734, @double.neg_infinity, -0.179155, -1.624143, @double.neg_infinity,
+      -0.125989, 2.425129, -4.482285, @double.neg_infinity, -0.926601, -0.455767,
+    ],
+    [
+      -0.247586, -0.683734, -1.421577, @double.infinity, -0.325723, @double.infinity,
+      1.041326, 2.941072, -4.482285, -1.823878, @double.infinity, 0.696129,
+    ],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, 0)
+  check_solve(
+    solver,
+    status="primal infeasible",
+    iter=125,
+    rho_updates=2,
+    values=[
+      1.0e+30, 1256.3861364263616, -816.5469904831491, 0.3793148476979094, 1.621458729669403e-08,
+      574419.1216374376, 8498.027925071205, 0.3793148476979094,
+    ],
+    x=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+    y=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+    prim_cert=[
+      0.016636866842183504, 1.0, 0.06270524451142256, -0.8229152150920966, -0.20030455724739793,
+      0.0, 0.19964101627953412, 0.004886985303081498, 0.043599303773599905, 0.004697326348961648,
+      -0.004913509393612792, 0.13106639482319077,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+  )
+}
+
+///|
+test "golden osqp polish_docs_no_refinement" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  s.polish_refine_iter = 0
+  let p = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 0, 1], [4.0, 1.0, 2.0])
+  let a = @csc.CscMatrix::new(3, 2, [0, 2, 4], [0, 1, 0, 2], [
+    1.0, 1.0, 1.0, 1.0,
+  ])
+  let solver = @osqp.Solver::setup(
+    p,
+    [1.0, 1.0],
+    a,
+    [1.0, 0.0, 0.0],
+    [1.0, 0.7, 0.7],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=25,
+    rho_updates=0,
+    values=[
+      1.8799957692886038, 1.8800041000822307, -8.330793626942777e-06, 1.4519618864456419e-06,
+      4.100128911286412e-06, 0.213709643167746, 201.32349139069098, 4.100128911286412e-06,
+    ],
+    x=[0.2999984479051232, 0.7000001001329904],
+    y=[-2.8999979917423673, 0.0, 0.19999524344235153],
+    prim_cert=[@double.not_a_number, @double.not_a_number, @double.not_a_number],
+    dual_cert=[@double.not_a_number, @double.not_a_number],
+  )
+}
+
+///|
+test "golden osqp polish_then_update" {
+  let s = @osqp.Settings::new()
+  s.polishing = true
+  let p = @csc.CscMatrix::new(
+    12,
+    12,
+    [0, 1, 3, 5, 6, 9, 13, 20, 23, 29, 37, 46, 55],
+    [
+      0, 0, 1, 0, 2, 3, 0, 3, 4, 0, 1, 4, 5, 0, 1, 2, 3, 4, 5, 6, 0, 2, 7, 0, 2,
+      4, 5, 6, 8, 0, 2, 4, 5, 6, 7, 8, 9, 0, 1, 2, 4, 5, 6, 8, 9, 10, 0, 1, 4, 5,
+      6, 8, 9, 10, 11,
+    ],
+    [
+      2.06380188, 0.91682715, 4.07239838, 0.4880064, 2.01630478, 0.7847795, -0.14834746,
+      -0.00012686, 2.19000692, 0.16186547, 0.46980726, 1.82114395, 5.91183877, -0.34633374,
+      0.85239881, -0.1884312, -0.78553079, -0.35719477, 0.80431921, 3.0413958, 0.42107389,
+      0.14082833, 0.13151302, 0.92972102, -1.53334878, 0.40218442, 1.01782578, -1.12364092,
+      4.15419616, 1.34291732, -0.94290089, 1.58156416, 1.91815746, 0.18050992, 0.38753756,
+      2.09840663, 3.93088887, -0.21201994, -0.93944584, 0.10461974, -1.13031582,
+      -1.47951788, -0.19712063, -0.44990452, -0.95594307, 0.93851357, -0.43297189,
+      -1.91846882, 1.50453246, 4.78245783, -0.40254559, 0.64815466, 1.47642304, -0.54059165,
+      7.13126477,
+    ],
+  )
+  let a = @csc.CscMatrix::new(
+    18,
+    12,
+    [0, 5, 9, 15, 20, 25, 30, 35, 45, 48, 54, 61, 65],
+    [
+      0, 3, 10, 14, 16, 9, 12, 13, 14, 0, 3, 4, 12, 13, 14, 3, 8, 12, 13, 16, 5,
+      7, 8, 11, 16, 1, 4, 6, 9, 16, 1, 3, 9, 13, 14, 1, 3, 4, 5, 8, 10, 11, 13, 15,
+      16, 5, 12, 13, 2, 5, 10, 12, 13, 15, 1, 2, 6, 7, 10, 12, 17, 2, 4, 14, 16,
+    ],
+    [
+      0.118, -0.270825, 1.184971, -2.155743, -0.020499, 0.038757, 1.289487, -0.588834,
+      0.430487, -0.219571, -1.058122, 1.260343, 1.005477, 0.685222, 0.148517, -0.26214,
+      -0.88528, -0.187511, -0.876969, 1.513897, 0.106943, -0.990853, 0.633846, -1.036574,
+      1.221117, 1.212727, -0.087912, -0.115095, -0.782002, 0.917033, 0.826981, -0.554117,
+      -0.401652, -0.424078, -1.5802, -0.799789, -0.711608, -0.282068, -0.342962,
+      0.298366, -0.322021, 0.826729, 1.621179, -0.426147, 1.358756, -0.028873, -0.105633,
+      1.16749, -0.086014, -1.394076, 1.400245, 0.541537, -0.34596, -0.088143, -1.259478,
+      0.334567, 0.277312, -1.065986, -2.210474, 1.313734, -0.209677, 2.321258, 0.959049,
+      1.655039, 0.8577,
+    ],
+  )
+  let solver = @osqp.Solver::setup(
+    p,
+    [
+      -2.249664, -0.103043, -0.113904, 1.694619, 0.43831, 0.168646, -0.658231, -1.141112,
+      -1.212569, -1.435778, -1.688897, -2.034852,
+    ],
+    a,
+    [
+      -0.183148, -0.88853, @double.neg_infinity, -0.610839, -1.134631, @double.neg_infinity,
+      0.118811, -0.196353, -2.529917, @double.neg_infinity, -3.778526, 1.339279,
+      @double.neg_infinity, -1.317347, 1.713717, -0.351195, @double.neg_infinity,
+      -0.548631,
+    ],
+    [
+      0.850541, -0.88853, 1.174106, @double.infinity, 0.102627, @double.infinity,
+      0.551913, 1.018965, -2.529917, 0.403451, @double.infinity, 2.350412, @double.infinity,
+      -0.767165, 3.039172, -0.351195, 1.465673, @double.infinity,
+    ],
+    settings=s,
+  )
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=75,
+    rho_updates=1,
+    values=[
+      4.075033692519934, 4.075033692519931, 2.7217571896978753e-15, 3.2601585222231325e-16,
+      1.2995593890221478e-15, 0.8943326493705077, 2231.0326951145603, 2.7217571896978753e-15,
+    ],
+    x=[
+      -0.691351877533552, 0.2716093799512206, -0.050455831751080725, 1.701099142190517,
+      -1.8574727324384168, 0.3578623691134234, 0.07167060981852173, 0.5140790511103157,
+      0.07239996894938436, 1.4989477849232755, 0.770664370221375, 0.13725547779993738,
+    ],
+    y=[
+      0.0, -1.9700835327368744, 0.0, -2.3857163965284163, 0.0, 0.0, 0.0, 1.3302768910429328,
+      6.63892094566236, 0.0, 0.0, 2.882533941278327, 0.0, -0.811226626045604, -0.20624719663625893,
+      16.279957513175752, 1.0350431588637865, 0.0,
+    ],
+    prim_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number,
+    ],
+    dual_cert=[
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+      @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,
+    ],
+  )
+  solver.update_data_vec(q=[
+    -2.272737, -0.270368, -0.011362, 1.773154, 0.462296, 0.05127, -0.636674, -1.209935,
+    -1.175927, -1.505793, -1.705511, -1.922499,
+  ])
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  check_solve(
+    solver,
+    status="solved",
+    iter=50,
+    rho_updates=0,
+    values=[
+      3.949133774631007, 3.94913377463101, -2.7217571896978753e-15, 2.732048404850487e-16,
+      2.0880497682954484e-15, 1.059036772793766, 2231.0658504820663, 2.0880497682954484e-15,
+    ],
+    x=[
+      -0.676751988010987, 0.296043599082599, -0.035102328259085304, 1.7004551794165959,
+      -1.8580383261975009, 0.38197070382553594, 0.036431760520156516, 0.5133698951653464,
+      0.06442919593453666, 1.5023763575663769, 0.771190099708413, 0.11489365430721929,
+    ],
+    y=[
+      0.0, -1.8444693828980108, 0.0, -2.263973397624871, 0.0, 0.0, 0.0, 1.129093578565478,
+      6.6663831833617095, 0.0, 0.0, 3.0674059432026914, 0.0, -0.8539952233789261,
+      -0.1933439915842416, 15.73377058265208, 0.9775807564630469, 0.0,
     ],
     prim_cert=[
       @double.not_a_number, @double.not_a_number, @double.not_a_number, @double.not_a_number,

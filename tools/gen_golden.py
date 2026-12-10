@@ -346,7 +346,8 @@ def result_code(r):
     i = r.info
     vals = nanify([i.obj_val, i.dual_obj_val, i.duality_gap, i.prim_res, i.dual_res, i.rho_estimate,
                    i.primdual_int, i.rel_kkt_error])
-    return (f"""  check_solve(
+    return (f"""  assert_eq(solver.info.status_polish, {int(i.status_polish)})
+  check_solve(
     solver,
     status="{i.status}",
     iter={i.iter},
@@ -453,6 +454,14 @@ def solver_cases():
         ("update_mat", dict(Px=np.round(seq[0].data * 1.5, 8))),
     ]))
     cases.append(("cold_start_each_solve", seq, dict(warm_starting=0), [("update_vec", dict(q=q2))]))
+    # polishing
+    cases.append(("polish_docs_example", docs, dict(polishing=1), []))
+    cases.append(("polish_random_qp", random_qp(rng, 20, 30, 0.2), dict(polishing=1), []))
+    cases.append(("polish_portfolio", portfolio(rng, 25, 4, 0.5), dict(polishing=1), []))
+    cases.append(("polish_lp", random_qp(rng, 15, 8, 0.3, lp=True), dict(polishing=1, polish_refine_iter=5), []))
+    cases.append(("polish_no_refinement", random_qp(rng, 10, 12, 0.3), dict(polishing=1, polish_refine_iter=0), []))
+    cases.append(("polish_docs_no_refinement", docs, dict(polishing=1, polish_refine_iter=0), []))
+    cases.append(("polish_then_update", seq, dict(polishing=1), [("update_vec", dict(q=q2))]))
     return cases
 
 
