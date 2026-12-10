@@ -1,29 +1,29 @@
 # osqp.mbt
 
-A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
-quadratic programs
+A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex quadratic
+programs
 
 ```
 minimize    1/2 x'Px + q'x
 subject to  l <= Ax <= u          (P positive semidefinite)
 ```
 
--- with its own sparse LDL' factorisation (QDLDL) and fill-reducing ordering (AMD),
-no C, no FFI. Every component is checked against the original: the factorisation
-and ordering element by element, the solver iteration by iteration against OSQP 1.x,
-and the whole pipeline on the Maros-Meszaros QP test set.
-
-> **Status: under development** for the MoonBit Hackathon 2026 (December round).
-> Nothing below is claimed until it has a test.
+— together with its sparse LDLᵀ factorisation (QDLDL) and fill-reducing ordering (AMD). No C, no
+FFI: it runs on the wasm-gc and JavaScript backends (both tested; the native backend needs nothing
+extra since there is no foreign code). And it is not an approximation of
+OSQP: on every problem tested it returns **the same bits** as the original C solver — same
+iterations, same objective, same x and y to the last digit.
 
 ## Why
 
-Quadratic programs sit underneath portfolio optimisation (mean-variance, minimum
-variance, tracking error with turnover limits), model predictive control, support
-vector machines, Lasso and many other problems. MoonBit has an LP/MIP solver
-(`Freon793/moonopt`) and a small dense box-constrained QP inside a control library
-(`moonbitstack/moonmcl`), but no general sparse QP solver with linear constraints,
-infeasibility detection and a standard benchmark.
+Quadratic programs sit underneath portfolio optimisation (mean-variance, minimum variance, index
+tracking with turnover limits), model predictive control, support vector machines, Lasso and many
+other problems. Among the 4 375 packages on mooncakes.io (checked 2026-12-10) there is an LP/MIP
+solver (`Freon793/moonopt`) and a small dense box-constrained QP inside a control library
+(`moonbitstack/moonmcl`, upper and lower bounds on x only, fixed 600 iterations), but no general
+sparse QP solver with linear constraints, infeasibility detection and a standard benchmark.
+
+> Status: all features below are implemented and tested (MoonBit Hackathon 2026, December round).
 
 ## Install
 
@@ -33,43 +33,173 @@ moon add Quietcatalpa/osqp
 
 ## Quick start
 
-*TODO -- a runnable example with its real output.*
+The example from OSQP's documentation:
+
+```moonbit
+let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])              // upper triangle of P
+let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+s.solve()
+```
+
+```
+solved after 25 iterations, objective 1.8796620463400857
+x = 0.30137570387082474, 0.6983956863817343
+```
+
+These are exactly the numbers OSQP 1.1.3 prints, bit for bit.
+
+### Command line (QPS files)
+
+```bash
+moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+```
+
+```
+problem     HS52 (5 variables, 3 constraints)
+status      solved
+iterations  50 (rho updated 0 times, polished)
+objective   5.32665e+00
+residuals   primal 9.81308e-17, dual 5.28114e-16
+```
+
+(the published optimum of HS52 is 5.32664756).
+
+### Example: an efficient frontier
+
+`moon run examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
+(fully invested, 40% position caps) once, then sweeps the required return, changing only one bound
+and warm-starting each solve:
+
+```
+target  status                 return    risk    iters   largest weights
+3.0%    solved                 3.1%      2.4%    100     Gov bonds 40.0%  Cash 40.0%  Credit 11.9%
+5.0%    solved                 5.0%      5.4%    100     Gov bonds 40.0%  Credit 26.1%  US equity 16.8%
+7.0%    solved                 7.0%      9.9%    100     Credit 37.3%  US equity 34.6%  Gold 14.8%
+9.0%    solved                 9.0%      16.7%   2150    CN small cap 40.0%  US equity 40.0%  Gold 20.0%
+10.0%   primal infeasible      (no long-only portfolio with 40% caps earns this much)
+```
+
+The best return the caps allow is 0.4 × 11% + 0.4 × 9% + 0.2 × 8% = 9.6%, so 10% is reported as
+primal infeasible, with a certificate. Two frontier points are checked against SciPy's SLSQP.
 
 ## API at a glance
 
-*TODO*
+| Call | What it does |
+|---|---|
+| `CscMatrix::from_dense`, `from_triplets`, `new`, `.triu()`, `.transpose()` | sparse matrices (package `csc`) |
+| `Solver::setup(p, q, a, l, u, settings=)` | scales the data, forms and factorises the KKT matrix |
+| `solver.solve()` | runs ADMM; results in `solver.solution` (x, y, infeasibility certificates) and `solver.info` |
+| `solver.warm_start(x=, y=)`, `solver.cold_start()` | starting point of the next solve |
+| `solver.update_data_vec(q=, l=, u=)` | new linear cost or bounds (refactorises only if a constraint changes type) |
+| `solver.update_data_mat(px=, ax=)` | new values of P and A on the same pattern |
+| `solver.update_rho(rho)` | change the ADMM step size |
+| `Settings::new()` + fields | `eps_abs`, `eps_rel`, `max_iter`, `polishing`, `scaling`, `rho`, `alpha`, `adaptive_rho`, ... (OSQP 1.x defaults) |
+| `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible(Inaccurate)`, `DualInfeasible(Inaccurate)`, `MaxIterReached`, `NonConvex` |
+| `@qps.parse(text)`, `.to_osqp()` | read a QPS file (Maros-Meszaros format) |
+| `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
+
+Missing bounds can be given as ±infinity (clamped to ±1e30 like OSQP's Python interface).
+
+## How it works
+
+Each ADMM iteration solves one linear system with the same quasi-definite KKT matrix
+
+```
+[ P + σI     A'      ] [ x~ ]   [ σ x - q      ]
+[   A     -diag(1/ρ) ] [ ν  ] = [ z - y/ρ      ]
+```
+
+and then projects onto the bounds: `z = Π[l,u](α z~ + (1-α) z + y/ρ)`, `y += ρ(α z~ + (1-α) z - z_new)`.
+The matrix is factorised once — rows and columns reordered by **AMD** (approximate minimum degree)
+to keep the factor sparse, then factorised by **QDLDL** as LDLᵀ — and re-factorised numerically only
+when ρ changes. Around this loop sit Ruiz equilibration of the data, a separate ρ for equality,
+inequality and free constraints, residual and duality-gap based termination, primal/dual
+infeasibility detection from the iterate differences, iteration-based ρ adaptation, warm starting,
+and **polishing** (an exact solve on the guessed active set with iterative refinement).
+
+The port keeps the operand order of every floating-point operation of the C code (including
+`a += b + c` evaluating `b + c` first), which is what makes bit-for-bit agreement possible.
 
 ## How it is verified
 
-*TODO -- golden tests against OSQP 1.1.3 (Python), generated by `tools/gen_golden.py`.*
+`tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
+the official Python packages and writes everything it reports to `testdata/golden/` and the
+`*_golden*_test.mbt` files; 93 tests in total.
+
+| Component | Reference | Result |
+|---|---|---|
+| QDLDL factorisation | C QDLDL inside the `qdldl` Python package, 7 matrices (KKT matrices with pivots from 1e-6 to 3e6) | L and D **bit for bit**; etree and pattern equal the definition of fill-in |
+| AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
+| Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
+| QPS reader + solver | 7 Maros-Meszaros problems (HS21, HS35, HS35MOD, HS51, HS52, HS268, QPTEST) | data equal an independent Python reader; solves bit for bit; objectives match the **published optima** |
+| Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
+
+```bash
+python -m pip install -r tools/requirements.txt   # only to regenerate golden data
+python tools/gen_golden.py
+moon test
+```
+
+### What the comparison found in OSQP itself
+
+* OSQP's C code defines `OSQP_NAN` as `(OSQPFloat)0x7fc00000UL` — an integer converted to double —
+  so the vectors OSQP marks as "not available" (x of an infeasible problem, unused certificates)
+  contain **2143289344.0, not NaN**. This port returns a real NaN; the golden generator maps that
+  value before comparing.
+* OSQP 1.0 validates the `delta` setting but never uses it: polishing regularises the reduced KKT
+  matrix with `sigma`. This port does the same (and documents it) to stay identical.
+* Ruiz scaling takes the column norms of P from its stored upper triangle only; reproduced as is.
+
+## Performance
+
+Setup plus solve of random sparse QPs (default settings, best of 5, one laptop, timings vary):
+
+| n × m | OSQP 1.1.3 (C) | osqp.mbt, wasm-gc | osqp.mbt, JavaScript |
+|---|---|---|---|
+| 100 × 150 | 1.4 ms | 4.4 ms | 5.4 ms |
+| 300 × 450 | 10.7 ms | 37.9 ms | 36.6 ms |
+| 1000 × 1500 | 237 ms | 986 ms | 887 ms |
+
+All three produce the same iterates; the port is about 3–4× slower than optimised C.
 
 ## Not in scope
 
-- Indirect (conjugate-gradient) linear system solvers and GPU / MKL backends
-- C code generation and derivative (adjoint) computation from OSQP 1.x
-- Time-based automatic rho update interval (`adaptive_rho_interval = 0` uses
-  wall-clock timing in OSQP; this port uses a deterministic iteration interval)
-- Mixed-integer or non-convex problems
+* Indirect (conjugate-gradient) linear system solvers, GPU and MKL backends
+* C code generation and derivative (adjoint) computation from OSQP 1.x
+* Time-based ρ adaptation (OSQP's `adaptive_rho = 2` needs a wall clock; the default
+  iteration-based rule is implemented)
+* Integer variables or non-convex objectives
 
 ## Known limitations
 
-*None recorded yet.*
+* P must be given as its upper triangle with sorted row indices (what the `CscMatrix`
+  constructors produce); otherwise `setup` raises `InvalidData`.
+* Bit-for-bit agreement assumes the C library is compiled without fused multiply-add; with FMA the
+  C results themselves change in the last bits.
+* The whole KKT factor is held in memory and the code is single-threaded; for very large problems
+  the C library (or a native MoonBit build) is faster.
 
 ## Development notes
 
-AI tools were used to help translate and test the code. Scope, porting decisions
-and the verification method are the author's; every component is checked against
-the original implementation by the golden tests described above.
+AI tools were used to help translate and test the code. The scope, the decision to port
+statement by statement, the verification method (golden data from the C library through its
+Python packages, the published Maros-Meszaros optima, an independent solver for the example) and
+the review of every component are the author's.
 
 ## References
 
-- OSQP v1.0.0, https://github.com/osqp/osqp -- Apache-2.0. Stellato, Banjac, Goulart,
-  Bemporad, Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
-  *Mathematical Programming Computation* 12, 637-672.
-- QDLDL v0.1.8, https://github.com/osqp/qdldl -- Apache-2.0.
-- AMD (SuiteSparse), Amestoy, Davis, Duff (1996, 2004) -- BSD-3-Clause.
-- Maros & Meszaros (1999), "A repository of convex quadratic programming problems".
+* OSQP v1.0.0, https://github.com/osqp/osqp — Apache-2.0. B. Stellato, G. Banjac, P. Goulart,
+  A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
+  *Mathematical Programming Computation* 12, 637–672.
+* QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
+* AMD (SuiteSparse): P. R. Amestoy, T. A. Davis, I. S. Duff (1996), "An approximate minimum degree
+  ordering algorithm", *SIAM J. Matrix Anal. Appl.* 17; (2004) *ACM TOMS* 30 — BSD-3-Clause.
+* I. Maros, C. Meszaros (1999), "A repository of convex quadratic programming problems",
+  *Optimization Methods and Software* 11–12; the QPS files in `testdata/maros_meszaros` come from
+  GTSAM's examples (BSD), see `SOURCE.md`.
+* H. Markowitz (1952), "Portfolio selection", *Journal of Finance* 7 — the example.
 
 ## License
 
-Apache-2.0 (as a derivative of OSQP and QDLDL) -- see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0 (as a derivative of OSQP and QDLDL) — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
