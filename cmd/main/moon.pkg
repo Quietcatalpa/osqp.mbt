@@ -1,1 +1,7 @@
+import {
+  "Quietcatalpa/osqp/cli",
+  "moonbitlang/x/fs",
+  "moonbitlang/core/env",
+}
+
 pkgtype(kind: "executable")

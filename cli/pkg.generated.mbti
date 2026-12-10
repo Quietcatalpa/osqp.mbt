@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/cli"
+
+// Values
+pub fn run(Array[String], (String) -> String raise) -> String raise CliError
+
+pub let usage : String
+
+// Errors
+pub(all) suberror CliError {
+  Usage(String)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -20,3 +20,7 @@ keywords = [
 ]
 
 description = "OSQP in pure MoonBit: a sparse convex quadratic program solver (ADMM + QDLDL + AMD), verified iteration-by-iteration against OSQP 1.x and on the Maros-Meszaros test set."
+
+import {
+  "moonbitlang/x@0.5.10",
+}

@@ -1,0 +1,5 @@
+import {
+  "Quietcatalpa/osqp",
+  "Quietcatalpa/osqp/qps",
+  "moonbitlang/core/string",
+}
