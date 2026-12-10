@@ -1,0 +1,20 @@
+osqp.mbt -- a pure MoonBit port of the OSQP solver
+Copyright 2026 Quietcatalpa
+
+This product is a translation (C -> MoonBit) of the following Apache-2.0
+licensed software. The translation is a modified version: data structures,
+error handling and memory management were rewritten for MoonBit; algorithms
+and default settings follow the originals.
+
+OSQP (https://github.com/osqp/osqp, v1.0.0)
+Copyright (c) 2019 Bartolomeo Stellato, Goran Banjac, Paul Goulart, Stephen Boyd
+This product includes software developed at Stanford University and at the
+University of Oxford.
+
+QDLDL (https://github.com/osqp/qdldl, v0.1.8)
+Copyright (c) 2018, Paul Goulart, Bartolomeo Stellato, Goran Banjac.
+
+The approximate minimum degree ordering in `amd/` is translated from AMD,
+Copyright (c) 1996-2015, Timothy A. Davis, Patrick R. Amestoy, and Iain S. Duff.
+All Rights Reserved. AMD is distributed under the BSD 3-Clause license; its
+full text is in THIRD_PARTY_LICENSES/AMD-BSD-3-Clause.txt.
