@@ -7,5 +7,6 @@ import {
 
 import {
   "Quietcatalpa/osqp/csc",
+  "Quietcatalpa/osqp/qps",
   "moonbitlang/core/double",
 } for "test"

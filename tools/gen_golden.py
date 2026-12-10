@@ -511,10 +511,166 @@ test "golden osqp {name}" {{
     return len(body)
 
 
+# ---------------------------------------------------------------- Maros-Meszaros (QPS)
+MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
+             "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
+             "QPTEST": 4.37187500e00}
+
+
+def read_qps(text):
+    """A small independent QPS reader (free MPS + QUADOBJ) used to feed OSQP."""
+    inf = np.inf
+    section = None
+    obj = None
+    rtype, rows, cols = {}, [], {}
+    A, Q, c, rhs, rng, lb, ub, lbset = {}, {}, {}, {}, {}, {}, {}, set()
+    c0 = 0.0
+    for raw in text.splitlines():
+        if not raw.strip() or raw.startswith("*"):
+            continue
+        f = raw.split()
+        if not raw[0].isspace():
+            section = f[0]
+            if section == "ENDATA":
+                break
+            continue
+        if section == "ROWS":
+            if f[0] == "N":
+                obj = obj or f[1]
+            else:
+                rtype[f[1]] = f[0]
+                rows.append(f[1])
+        elif section == "COLUMNS":
+            j = cols.setdefault(f[0], len(cols))
+            lb.setdefault(j, 0.0)
+            ub.setdefault(j, inf)
+            for rname, val in zip(f[1::2], f[2::2]):
+                if rname == obj:
+                    c[j] = c.get(j, 0.0) + float(val)
+                elif rname in rtype:
+                    A[(rows.index(rname), j)] = float(val)
+        elif section in ("RHS", "RANGES"):
+            pairs = f[1:] if len(f) % 2 == 1 else f
+            for rname, val in zip(pairs[0::2], pairs[1::2]):
+                if section == "RHS" and rname == obj:
+                    c0 = -float(val)
+                elif section == "RHS":
+                    rhs[rows.index(rname)] = float(val)
+                else:
+                    rng[rows.index(rname)] = float(val)
+        elif section == "BOUNDS":
+            kind, name = f[0], f[2]
+            j = cols[name]
+            val = float(f[3]) if len(f) > 3 else 0.0
+            if kind == "UP":
+                ub[j] = val
+                if val < 0 and j not in lbset:
+                    lb[j] = -inf
+            elif kind == "LO":
+                lb[j] = val
+                lbset.add(j)
+            elif kind == "FX":
+                lb[j] = ub[j] = val
+                lbset.add(j)
+            elif kind == "FR":
+                lb[j], ub[j] = -inf, inf
+                lbset.add(j)
+            elif kind == "MI":
+                lb[j] = -inf
+                lbset.add(j)
+            elif kind == "PL":
+                ub[j] = inf
+        elif section == "QUADOBJ":
+            i, j = cols[f[0]], cols[f[1]]
+            key = (min(i, j), max(i, j))
+            Q[key] = Q.get(key, 0.0) + float(f[2])
+    n, m = len(cols), len(rows)
+    cl, cu = np.zeros(m), np.zeros(m)
+    for i, r in enumerate(rows):
+        b = rhs.get(i, 0.0)
+        t = rtype[r]
+        lo, hi = (b, b) if t == "E" else ((-inf, b) if t == "L" else (b, inf))
+        if i in rng:
+            R = rng[i]
+            if t == "E":
+                lo, hi = (b, b + R) if R > 0 else (b + R, b)
+            elif t == "L":
+                lo, hi = b - abs(R), b
+            else:
+                lo, hi = b, b + abs(R)
+        cl[i], cu[i] = lo, hi
+    P = sp.csc_matrix((list(Q.values()), ([k[0] for k in Q], [k[1] for k in Q])), shape=(n, n))
+    Am = sp.csc_matrix((list(A.values()), ([k[0] for k in A], [k[1] for k in A])), shape=(m, n))
+    q = np.array([c.get(j, 0.0) for j in range(n)])
+    Aall = sp.vstack([Am, sp.eye(n)]).tocsc()
+    l = np.concatenate([cl, [lb[j] for j in range(n)]])
+    u = np.concatenate([cu, [ub[j] for j in range(n)]])
+    for M in (P, Aall):
+        M.sum_duplicates()
+        M.sort_indices()
+    return P, q, Aall, l, u, c0
+
+
+def gen_qps():
+    import osqp
+
+    body = []
+    payload = {}
+    folder = ROOT / "testdata" / "maros_meszaros"
+    for name in sorted(MM_OPTIMA):
+        text = (folder / f"{name}.QPS").read_text(encoding="utf-8")
+        P, q, A, l, u, c0 = read_qps(text)
+        settings = dict(eps_abs=1e-6, eps_rel=1e-6, polishing=1, max_iter=20000)
+        model = osqp.OSQP()
+        model.setup(P, q, A, l, u, verbose=False, **settings)
+        res = model.solve()
+        code, rec = result_code(res)
+        obj = res.info.obj_val + c0
+        payload[name] = dict(record=rec, c0=c0, objective=obj, published=MM_OPTIMA[name])
+        lines = "\n".join("  #|" + ln for ln in text.splitlines())
+        body.append(f"""
+///|
+let qps_{name.lower()} : String =
+{lines}
+
+///|
+test "golden maros-meszaros {name}" {{
+  let prob = @qps.parse(qps_{name.lower()})
+  let (p, q, a, l, u) = prob.to_osqp()
+  // the data equal what an independent Python reader builds
+  check_bits("q", q, {mbt_floats(q)})
+  check_bits("P", p.x, {mbt_floats(P.data)})
+  check_bits("A", a.x, {mbt_floats(A.data)})
+  check_bits("l", l, {mbt_floats(l)})
+  check_bits("u", u, {mbt_floats(u)})
+  assert_eq(prob.c0, {mbt_float(c0)})
+{settings_code(settings)}
+  let solver = @osqp.Solver::setup(p, q, a, l, u, settings=s)
+  solver.solve()
+{code}
+  // the published optimal value of the test set (relative to the size of the
+  // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
+  let objective = solver.info.obj_val + prob.c0
+  assert_true(
+    (objective - {mbt_float(MM_OPTIMA[name])}).abs() <= 1.0e-6 * (1.0 + {mbt_float(abs(MM_OPTIMA[name]))} + prob.c0.abs()),
+    msg="objective \{{objective}}",
+  )
+}}
+""")
+    write_json("maros_meszaros", "maros_meszaros", payload)
+    path = ROOT / "golden_qps_gen_test.mbt"
+    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
+    print("wrote", path.relative_to(ROOT))
+    for name, v in payload.items():
+        print(f"  {name}: osqp objective {v['objective']:.10g}, published {v['published']:.10g}")
+    return len(payload)
+
+
 def main():
     total = gen_qdldl()
     total += gen_amd()
     total += gen_solver()
+    total += gen_qps()
     print(f"{total} golden case(s)")
 
 

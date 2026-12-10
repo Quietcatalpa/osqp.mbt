@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/qps"
+
+import {
+  "Quietcatalpa/osqp/csc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(String) -> QpsProblem raise QpsError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror QpsError {
+  Syntax(line~ : Int32, message~ : String)
+  UnknownName(line~ : Int32, name~ : String)
+  Unsupported(line~ : Int32, message~ : String)
+}
+
+// Types and methods
+pub struct QpsProblem {
+  name : String
+  var_names : Array[String]
+  con_names : Array[String]
+  p : @csc.CscMatrix
+  q : FixedArray[Double]
+  c0 : Double
+  a : @csc.CscMatrix
+  cl : FixedArray[Double]
+  cu : FixedArray[Double]
+  lb : FixedArray[Double]
+  ub : FixedArray[Double]
+}
+pub fn QpsProblem::to_osqp(Self) -> (@csc.CscMatrix, FixedArray[Double], @csc.CscMatrix, FixedArray[Double], FixedArray[Double]) raise
+
+// Type aliases
+
+// Traits
