@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/amd"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn order(Int32, FixedArray[Int32], FixedArray[Int32], dense? : Double, aggressive? : Bool) -> FixedArray[Int32] raise AmdError
+
+pub fn valid(Int32, Int32, FixedArray[Int32], FixedArray[Int32]) -> Int32
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror AmdError {
+  InvalidMatrix(String)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -50,7 +50,7 @@ def write_json(component, name, payload):
     folder = GOLDEN / component
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.json").write_text(
-        json.dumps(payload, indent=1, sort_keys=True), encoding="utf-8"
+        json.dumps(payload, indent=1, sort_keys=True), encoding="utf-8", newline="\n"
     )
 
 
@@ -202,8 +202,100 @@ def rng_vector(n, name):
     return np.random.default_rng(seed).uniform(-1.0, 1.0, n)
 
 
+# ---------------------------------------------------------------- AMD
+def random_spd(rng, n, density):
+    """Symmetric, strictly diagonally dominant (hence factorable) matrix."""
+    S = rng.standard_normal((n, n)) * (rng.random((n, n)) < density)
+    S = np.triu(S, 1)
+    S = S + S.T
+    S += np.diag(np.abs(S).sum(axis=1) + 1.0)
+    return S
+
+
+def grid_laplacian(k):
+    n = k * k
+    G = np.zeros((n, n))
+    for r in range(k):
+        for c in range(k):
+            v = r * k + c
+            G[v, v] = 4.0
+            if c + 1 < k:
+                G[v, v + 1] = G[v + 1, v] = -1.0
+            if r + 1 < k:
+                G[v, v + k] = G[v + k, v] = -1.0
+    return G
+
+
+def amd_cases():
+    rng = np.random.default_rng(20261212)
+    cases = [(name, K) for name, K, _ in qdldl_cases()]
+    for n, dens in [(30, 0.1), (60, 0.05), (120, 0.03), (200, 0.015)]:
+        cases.append((f"random_{n}", random_spd(rng, n, dens)))
+    for k in [8, 15]:
+        cases.append((f"grid_{k}x{k}", grid_laplacian(k)))
+    cases.append(("kkt_40x30", kkt_matrix(rng, 40, 30, 0.08)))
+    arrow = np.diag(np.arange(1.0, 301.0))
+    arrow[:, -1] = arrow[-1, :] = 0.01
+    arrow[-1, -1] = 1000.0
+    cases.append(("arrow_300_dense_row", arrow))
+    return cases
+
+
+def gen_amd():
+    """AMD orderings are compared exactly with the permutation that the C AMD
+    (inside the official qdldl Python package) chose for the same pattern."""
+    import qdldl
+    import scipy.sparse as sp
+
+    body = []
+    for name, K in amd_cases():
+        n = K.shape[0]
+        ap, ai, ax = upper_csc(K)
+        upper = sp.csc_matrix((ax, ai, ap), shape=(n, n))
+        perm = [int(v) for v in qdldl.Solver(upper, upper=True).factors()[2]]
+        write_json("amd", name, dict(n=n, ap=ap, ai=ai, perm=perm))
+        body.append(
+            f"""
+///|
+test "golden amd {name}" {{
+  check_amd(
+    n={n},
+    ap={mbt_ints(ap)},
+    ai={mbt_ints(ai)},
+    perm={mbt_ints(perm)},
+  )
+}}
+"""
+        )
+    # Full symmetric patterns (both triangles stored): the reference is the
+    # ordering qdldl's AMD returns when given the whole matrix.
+    for name, K in amd_cases()[-6:]:
+        n = K.shape[0]
+        full = sp.csc_matrix(K)
+        full.sort_indices()
+        perm = [int(v) for v in qdldl.Solver(full, upper=False).factors()[2]]
+        write_json("amd", name + "_full", dict(n=n, ap=full.indptr.tolist(),
+                                               ai=full.indices.tolist(), perm=perm))
+        body.append(
+            f"""
+///|
+test "golden amd {name} (full pattern)" {{
+  check_amd(
+    n={n},
+    ap={mbt_ints(full.indptr)},
+    ai={mbt_ints(full.indices)},
+    perm={mbt_ints(perm)},
+  )
+}}
+"""
+        )
+    write_mbt("amd", "".join(body))
+    return len(body)
+
+
 def main():
     total = gen_qdldl()
+    total += gen_amd()
     print(f"{total} golden case(s)")
 
 
