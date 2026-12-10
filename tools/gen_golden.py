@@ -16,6 +16,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+import scipy.sparse as sp
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "testdata" / "golden"
@@ -293,9 +294,218 @@ test "golden amd {name} (full pattern)" {{
     return len(body)
 
 
+# ---------------------------------------------------------------- solver
+SETTING_MAP = {
+    "rho": ("rho", "float"), "sigma": ("sigma", "float"), "scaling": ("scaling", "int"),
+    "adaptive_rho": ("adaptive_rho", "enum"), "adaptive_rho_interval": ("adaptive_rho_interval", "int"),
+    "adaptive_rho_tolerance": ("adaptive_rho_tolerance", "float"),
+    "adaptive_rho_fraction": ("adaptive_rho_fraction", "float"), "max_iter": ("max_iter", "int"),
+    "eps_abs": ("eps_abs", "float"), "eps_rel": ("eps_rel", "float"),
+    "eps_prim_inf": ("eps_prim_inf", "float"), "eps_dual_inf": ("eps_dual_inf", "float"),
+    "alpha": ("alpha", "float"), "rho_is_vec": ("rho_is_vec", "bool"),
+    "scaled_termination": ("scaled_termination", "bool"), "check_termination": ("check_termination", "int"),
+    "check_dualgap": ("check_dualgap", "bool"), "warm_starting": ("warm_starting", "bool"),
+    "polishing": ("polishing", "bool"), "delta": ("delta", "float"),
+    "polish_refine_iter": ("polish_refine_iter", "int"),
+}
+ADAPTIVE = {0: "Disabled", 1: "Iterations", 3: "KktError"}
+
+
+def csc_code(M, rows, cols):
+    M = sp.csc_matrix(M)
+    M.sort_indices()
+    return f"@csc.CscMatrix::new({rows}, {cols}, {mbt_ints(M.indptr)}, {mbt_ints(M.indices)}, {mbt_floats(M.data)})"
+
+
+def settings_code(settings):
+    lines = ["  let s = @osqp.Settings::new()"]
+    for k, v in settings.items():
+        name, kind = SETTING_MAP[k]
+        if kind == "float":
+            lines.append(f"  s.{name} = {mbt_float(v)}")
+        elif kind == "int":
+            lines.append(f"  s.{name} = {int(v)}")
+        elif kind == "bool":
+            lines.append(f"  s.{name} = {'true' if v else 'false'}")
+        else:
+            lines.append(f"  s.{name} = @osqp.AdaptiveRho::{ADAPTIVE[v]}")
+    return "\n".join(lines)
+
+
+# OSQP's C code defines OSQP_NAN as (OSQPFloat)0x7fc00000UL, an integer
+# cast to double, so "not available" entries come back as 2143289344.0
+# instead of NaN. This port uses a real NaN; map OSQP's value accordingly.
+OSQP_FAKE_NAN = float(0x7FC00000)
+
+
+def nanify(xs):
+    return [float("nan") if float(v) == OSQP_FAKE_NAN else float(v) for v in np.atleast_1d(xs)]
+
+
+def result_code(r):
+    i = r.info
+    vals = nanify([i.obj_val, i.dual_obj_val, i.duality_gap, i.prim_res, i.dual_res, i.rho_estimate,
+                   i.primdual_int, i.rel_kkt_error])
+    return (f"""  check_solve(
+    solver,
+    status="{i.status}",
+    iter={i.iter},
+    rho_updates={i.rho_updates},
+    values={mbt_floats(vals)},
+    x={mbt_floats(nanify(r.x))},
+    y={mbt_floats(nanify(r.y))},
+    prim_cert={mbt_floats(nanify(r.prim_inf_cert))},
+    dual_cert={mbt_floats(nanify(r.dual_inf_cert))},
+  )""", dict(status=i.status, iter=i.iter, rho_updates=i.rho_updates, values=[float(v) for v in vals],
+            x=nanify(r.x), y=nanify(r.y)))
+
+
+def random_qp(rng, n, m, density, kinds=True, lp=False):
+    if lp:
+        P = sp.csc_matrix((n, n))
+    else:
+        M = sp.random(n, n, density=density, random_state=rng, data_rvs=rng.standard_normal)
+        P = sp.triu((M @ M.T + 1e-2 * sp.eye(n)).tocsc(), format="csc")
+        P.data = np.round(P.data, 8)
+    q = np.round(rng.standard_normal(n), 6)
+    A = sp.random(m, n, density=density, random_state=rng, data_rvs=rng.standard_normal).tocsc()
+    A.data = np.round(A.data, 6)
+    x0 = rng.standard_normal(n)
+    ax0 = A @ x0
+    l = np.round(ax0 - rng.uniform(0.1, 1.0, m), 6)
+    u = np.round(ax0 + rng.uniform(0.1, 1.0, m), 6)
+    if kinds:
+        for i in range(m):
+            k = i % 7
+            if k == 1:
+                u[i] = l[i]          # equality
+            elif k == 2:
+                l[i] = -np.inf       # one-sided
+            elif k == 3:
+                u[i] = np.inf
+            elif k == 5:
+                l[i], u[i] = -np.inf, np.inf  # free row
+    if lp:
+        # bound every variable so the LP is bounded
+        A = sp.vstack([A, sp.eye(n)]).tocsc()
+        l = np.concatenate([l, -2.0 * np.ones(n)])
+        u = np.concatenate([u, 2.0 * np.ones(n)])
+    return P, q, A, l, u
+
+
+def portfolio(rng, n, k, gamma):
+    F = sp.random(n, k, density=0.5, random_state=rng, data_rvs=rng.standard_normal).tocsc()
+    F.data = np.round(F.data, 6)
+    D = np.round(rng.uniform(0, np.sqrt(k), n) * 0.1, 6)
+    mu = np.round(rng.standard_normal(n), 6)
+    # variables (x, y): minimize x'Dx + y'y - mu'x/gamma, y = F'x, 1'x = 1, x >= 0
+    P = sp.block_diag([sp.diags(D), sp.eye(k)], format="csc")
+    q = np.concatenate([-mu / gamma, np.zeros(k)])
+    A = sp.vstack([
+        sp.hstack([F.T, -sp.eye(k)]),
+        sp.hstack([sp.csc_matrix(np.ones((1, n))), sp.csc_matrix((1, k))]),
+        sp.hstack([sp.eye(n), sp.csc_matrix((n, k))]),
+    ]).tocsc()
+    l = np.concatenate([np.zeros(k), [1.0], np.zeros(n)])
+    u = np.concatenate([np.zeros(k), [1.0], np.ones(n)])
+    return sp.triu(P, format="csc"), q, A, l, u
+
+
+def solver_cases():
+    rng = np.random.default_rng(20261213)
+    cases = []
+    P = sp.csc_matrix([[4.0, 1.0], [0.0, 2.0]])
+    A = sp.csc_matrix([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+    docs = (P, np.array([1.0, 1.0]), A, np.array([1.0, 0.0, 0.0]), np.array([1.0, 0.7, 0.7]))
+    cases.append(("docs_example", docs, {}, []))
+    for n, m, d in [(5, 8, 0.5), (10, 15, 0.3), (30, 40, 0.15), (60, 90, 0.08)]:
+        cases.append((f"random_qp_{n}x{m}", random_qp(rng, n, m, d), {}, []))
+    cases.append(("random_qp_tight_eps", random_qp(rng, 40, 60, 0.1), dict(eps_abs=1e-7, eps_rel=1e-7, max_iter=20000), []))
+    cases.append(("random_lp_20x10", random_qp(rng, 20, 10, 0.3, lp=True), {}, []))
+    cases.append(("portfolio_40_assets", portfolio(rng, 40, 6, 1.0), {}, []))
+    # infeasibility
+    A = sp.csc_matrix([[1.0, 1.0], [1.0, 1.0]])
+    cases.append(("primal_infeasible", (sp.csc_matrix(np.eye(2)), np.array([1.0, 1.0]), A,
+                                        np.array([2.0, -np.inf]), np.array([np.inf, 1.0])), {}, []))
+    A = sp.csc_matrix([[1.0, 0.0]])
+    cases.append(("dual_infeasible_lp", (sp.csc_matrix((2, 2)), np.array([-1.0, 0.0]), A,
+                                         np.array([0.0]), np.array([np.inf])), {}, []))
+    # settings variants on one problem
+    base = random_qp(rng, 15, 20, 0.3)
+    cases.append(("variant_scalar_rho", base, dict(rho_is_vec=0), []))
+    cases.append(("variant_no_scaling", base, dict(scaling=0), []))
+    cases.append(("variant_scaled_termination", base, dict(scaled_termination=1), []))
+    cases.append(("variant_no_dualgap", base, dict(check_dualgap=0), []))
+    cases.append(("variant_alpha_1", base, dict(alpha=1.0, rho=0.5, sigma=1e-5), []))
+    cases.append(("variant_no_adaptive_rho", base, dict(adaptive_rho=0), []))
+    cases.append(("variant_kkt_error_rho", base, dict(adaptive_rho=3, eps_abs=1e-6, eps_rel=1e-6), []))
+    cases.append(("variant_max_iter_30", base, dict(max_iter=30), []))
+    cases.append(("variant_check_every_7", base, dict(check_termination=7, adaptive_rho_interval=21), []))
+    # warm start and data updates (an MPC-like sequence)
+    seq = random_qp(rng, 12, 18, 0.3)
+    q2 = np.round(seq[1] + 0.1 * rng.standard_normal(12), 6)
+    l2 = seq[3] - 0.05
+    u2 = seq[4] + 0.05
+    cases.append(("sequence_updates", seq, {}, [
+        ("update_vec", dict(q=q2)),
+        ("update_vec", dict(l=l2, u=u2)),
+        ("warm_start", dict(x=np.round(rng.standard_normal(12), 3))),
+        ("update_mat", dict(Px=np.round(seq[0].data * 1.5, 8))),
+    ]))
+    cases.append(("cold_start_each_solve", seq, dict(warm_starting=0), [("update_vec", dict(q=q2))]))
+    return cases
+
+
+def gen_solver():
+    import osqp
+
+    body = []
+    payload = {}
+    for name, (P, q, A, l, u), settings, steps in solver_cases():
+        n = P.shape[0]
+        m = A.shape[0]
+        model = osqp.OSQP()
+        model.setup(sp.csc_matrix(P), q, sp.csc_matrix(A), l, u, verbose=False, **settings)
+        res = model.solve()
+        code, rec = result_code(res)
+        records = [rec]
+        lines = [settings_code(settings),
+                 f"  let p = {csc_code(P, n, n)}",
+                 f"  let a = {csc_code(A, m, n)}",
+                 f"  let solver = @osqp.Solver::setup(p, {mbt_floats(q)}, a, {mbt_floats(l)}, {mbt_floats(u)}, settings=s)",
+                 "  solver.solve()", code]
+        for kind, args in steps:
+            if kind == "update_vec":
+                model.update(**args)
+                parts = ", ".join(f"{k}={mbt_floats(v)}" for k, v in args.items())
+                lines.append(f"  solver.update_data_vec({parts})")
+            elif kind == "warm_start":
+                model.warm_start(**args)
+                parts = ", ".join(f"{k}={mbt_floats(v)}" for k, v in args.items())
+                lines.append(f"  solver.warm_start({parts})")
+            elif kind == "update_mat":
+                model.update(**args)
+                lines.append(f"  solver.update_data_mat(px={mbt_floats(args['Px'])})")
+            res = model.solve()
+            code, rec = result_code(res)
+            records.append(rec)
+            lines += ["  solver.solve()", code]
+        payload[name] = records
+        body.append(f"""
+///|
+test "golden osqp {name}" {{
+""" + "\n".join(lines) + "\n}\n")
+    write_json("solver", "solver", payload)
+    path = ROOT / "golden_solver_gen_test.mbt"
+    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
+    print("wrote", path.relative_to(ROOT))
+    return len(body)
+
+
 def main():
     total = gen_qdldl()
     total += gen_amd()
+    total += gen_solver()
     print(f"{total} golden case(s)")
 
 
