@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/examples/portfolio"
+
+// Values
+pub fn covariance() -> Array[Array[Double]]
+
+pub fn frontier(Array[Double], cap? : Double) -> Array[FrontierPoint] raise
+
+pub let mu : FixedArray[Double]
+
+pub let names : Array[String]
+
+// Errors
+
+// Types and methods
+pub struct FrontierPoint {
+  target : Double
+  status : String
+  ret : Double
+  risk : Double
+  weights : FixedArray[Double]
+  iterations : Int32
+}
+
+// Type aliases
+
+// Traits
