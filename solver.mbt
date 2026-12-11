@@ -1090,6 +1090,9 @@ fn Solver::store_solution(self : Solver) -> Unit {
 /// detected, or `max_iter` is reached. The result is in `solution` and
 /// `info` (OSQP `osqp_solve`).
 pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
+  if !self.kkt.factor_valid {
+    raise NonConvexProblem
+  }
   let s = self.settings
   if !s.warm_starting {
     self.cold_start()

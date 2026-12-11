@@ -49,10 +49,23 @@ x = 0.30137570387082474, 0.6983956863817343
 
 These are exactly the numbers OSQP 1.1.3 prints, bit for bit.
 
+Update one stored value of P and solve again using the same solver. In this example, index `1`
+selects the off-diagonal entry in the CSC upper triangle of P.
+
+```moonbit
+s.update_data_mat(px=[1.35], px_idx=[1])
+s.solve()
+```
+
+```
+solved after 50 iterations, objective 1.9533858219602305
+x = 0.2996658497486443, 0.7003338824690873
+```
+
 ### Command line (QPS files)
 
 ```bash
-moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
 ```
 
 ```
@@ -67,17 +80,21 @@ residuals   primal 9.81308e-17, dual 5.28114e-16
 
 ### Example: an efficient frontier
 
-`moon run examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
+`moon run --frozen examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
 (fully invested, 40% position caps) once, then sweeps the required return, changing only one bound
 and warm-starting each solve:
 
 ```
 target  status                 return    risk    iters   largest weights
 3.0%    solved                 3.1%      2.4%    100     Gov bonds 40.0%  Cash 40.0%  Credit 11.9%
+4.0%    solved                 4.0%      3.6%    100     Gov bonds 40.0%  Cash 27.9%  Credit 12.0%
 5.0%    solved                 5.0%      5.4%    100     Gov bonds 40.0%  Credit 26.1%  US equity 16.8%
+6.0%    solved                 6.0%      7.5%    175     Credit 37.5%  US equity 24.5%  Gov bonds 16.8%
 7.0%    solved                 7.0%      9.9%    100     Credit 37.3%  US equity 34.6%  Gold 14.8%
+8.0%    solved                 8.0%      13.0%   50      US equity 40.0%  CN small cap 24.9%  Credit 19.2%
 9.0%    solved                 9.0%      16.7%   2150    CN small cap 40.0%  US equity 40.0%  Gold 20.0%
 10.0%   primal infeasible      (no long-only portfolio with 40% caps earns this much)
+12.0%   primal infeasible      (no long-only portfolio with 40% caps earns this much)
 ```
 
 The best return the caps allow is 0.4 × 11% + 0.4 × 9% + 0.2 × 8% = 9.6%, so 10% is reported as
@@ -92,7 +109,7 @@ primal infeasible, with a certificate. Two frontier points are checked against S
 | `solver.solve()` | runs ADMM; results in `solver.solution` (x, y, infeasibility certificates) and `solver.info` |
 | `solver.warm_start(x=, y=)`, `solver.cold_start()` | starting point of the next solve |
 | `solver.update_data_vec(q=, l=, u=)` | new linear cost or bounds (refactorises only if a constraint changes type) |
-| `solver.update_data_mat(px=, ax=)` | new values of P and A on the same pattern |
+| `solver.update_data_mat(px=, px_idx=, ax=, ax_idx=)` | update P and/or A values in original units on the existing sparsity pattern |
 | `solver.update_rho(rho)` | change the ADMM step size |
 | `Settings::new()` + fields | `eps_abs`, `eps_rel`, `max_iter`, `polishing`, `scaling`, `rho`, `alpha`, `adaptive_rho`, ... (OSQP 1.x defaults) |
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible(Inaccurate)`, `DualInfeasible(Inaccurate)`, `MaxIterReached`, `NonConvex` |
@@ -100,6 +117,10 @@ primal infeasible, with a certificate. Two frontier points are checked against S
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
 
 Missing bounds can be given as ±infinity (clamped to ±1e30 like OSQP's Python interface).
+
+`px_idx` and `ax_idx` are zero-based offsets into the CSC value arrays for the upper triangle of P
+and for A, respectively. Supply one new value per index. Omitting the index array replaces all
+stored values of the corresponding matrix when its value array is supplied.
 
 ## How it works
 
@@ -111,9 +132,9 @@ Each ADMM iteration solves one linear system with the same quasi-definite KKT ma
 ```
 
 and then projects onto the bounds: `z = Π[l,u](α z~ + (1-α) z + y/ρ)`, `y += ρ(α z~ + (1-α) z - z_new)`.
-The matrix is factorised once — rows and columns reordered by **AMD** (approximate minimum degree)
-to keep the factor sparse, then factorised by **QDLDL** as LDLᵀ — and re-factorised numerically only
-when ρ changes. Around this loop sit Ruiz equilibration of the data, a separate ρ for equality,
+At setup, **AMD** (approximate minimum degree) reorders the matrix to keep the factor sparse, then
+**QDLDL** factorises it as LDLᵀ. Changes to ρ or to the values of P and A reuse the ordering and redo
+the numerical factorisation. Around this loop sit Ruiz equilibration of the data, a separate ρ for equality,
 inequality and free constraints, residual and duality-gap based termination, primal/dual
 infeasibility detection from the iterate differences, iteration-based ρ adaptation, warm starting,
 and **polishing** (an exact solve on the guessed active set with iterative refinement).
@@ -124,21 +145,22 @@ The port keeps the operand order of every floating-point operation of the C code
 ## How it is verified
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
-the official Python packages and writes everything it reports to `testdata/golden/` and the
-`*_golden*_test.mbt` files; 93 tests in total.
+the official Python packages and writes the reference results to `testdata/golden/` and the
+`*golden*_test.mbt` files. The suite has 103 tests, including 70 golden cases.
 
 | Component | Reference | Result |
 |---|---|---|
 | QDLDL factorisation | C QDLDL inside the `qdldl` Python package, 7 matrices (KKT matrices with pivots from 1e-6 to 3e6) | L and D **bit for bit**; etree and pattern equal the definition of fill-in |
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
+| Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | QPS reader + solver | 7 Maros-Meszaros problems (HS21, HS35, HS35MOD, HS51, HS52, HS268, QPTEST) | data equal an independent Python reader; solves bit for bit; objectives match the **published optima** |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 
 ```bash
 python -m pip install -r tools/requirements.txt   # only to regenerate golden data
 python tools/gen_golden.py
-moon test
+moon test --frozen
 ```
 
 ### What the comparison found in OSQP itself
@@ -192,6 +214,9 @@ the review of every component are the author's.
 * OSQP v1.0.0, https://github.com/osqp/osqp — Apache-2.0. B. Stellato, G. Banjac, P. Goulart,
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
+* OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
+  and its C solver generates the golden results. [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
+  [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
 * AMD (SuiteSparse): P. R. Amestoy, T. A. Davis, I. S. Duff (1996), "An approximate minimum degree
   ordering algorithm", *SIAM J. Matrix Anal. Appl.* 17; (2004) *ACM TOMS* 30 — BSD-3-Clause.

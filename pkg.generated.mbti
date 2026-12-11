@@ -83,7 +83,7 @@ pub struct Solver {
 pub fn Solver::cold_start(Self) -> Unit
 pub fn Solver::setup(@csc.CscMatrix, FixedArray[Double], @csc.CscMatrix, FixedArray[Double], FixedArray[Double], settings? : Settings) -> Self raise OsqpError
 pub fn Solver::solve(Self) -> Unit raise OsqpError
-pub fn Solver::update_data_mat(Self, px? : FixedArray[Double], ax? : FixedArray[Double]) -> Unit raise OsqpError
+pub fn Solver::update_data_mat(Self, px? : FixedArray[Double], ax? : FixedArray[Double], px_idx? : FixedArray[Int32], ax_idx? : FixedArray[Int32]) -> Unit raise OsqpError
 pub fn Solver::update_data_vec(Self, q? : FixedArray[Double], l? : FixedArray[Double], u? : FixedArray[Double]) -> Unit raise OsqpError
 pub fn Solver::update_rho(Self, Double) -> Unit raise OsqpError
 pub fn Solver::warm_start(Self, x? : FixedArray[Double], y? : FixedArray[Double]) -> Unit raise OsqpError

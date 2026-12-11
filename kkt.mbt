@@ -147,6 +147,7 @@ priv struct KktSolver {
   /// AMD ordering: row `perm[k]` of K is row `k` of the permuted matrix.
   perm : FixedArray[Int32]
   ldl : @qdldl.LdlFactorization
+  mut factor_valid : Bool
   p_to_kkt : FixedArray[Int32]
   a_to_kkt : FixedArray[Int32]
   rho_to_kkt : FixedArray[Int32]
@@ -201,6 +202,7 @@ fn KktSolver::new(
     kkt: permuted,
     perm,
     ldl,
+    factor_valid: true,
     p_to_kkt: form.p_to_kkt,
     a_to_kkt: form.a_to_kkt,
     rho_to_kkt: form.rho_to_kkt,
@@ -263,19 +265,36 @@ fn KktSolver::update_rho(
       }
     }
   }
-  (Some(self.ldl.refactor(self.kkt)) catch { _ => None }) is Some(_)
+  self.refactor()
 }
 
 ///|
-/// New values of P and A (same pattern): rewrite them in the KKT matrix and
-/// refactorise (OSQP `update_linsys_solver_matrices_qdldl` for full
-/// updates). Returns false when the result is not quasi-definite.
+fn KktSolver::refactor(self : KktSolver) -> Bool {
+  let ok = (Some(self.ldl.refactor(self.kkt)) catch { _ => None }) is Some(_)
+  self.factor_valid = ok && self.ldl.positive_pivots() == self.n
+  self.factor_valid
+}
+
+///|
+/// Rewrites all entries or the selected CSC positions of P and A in the
+/// permuted KKT matrix, then refactorises on the same symbolic pattern.
+/// Follows OSQP `update_linsys_solver_matrices_qdldl`.
 fn KktSolver::update_matrices(
   self : KktSolver,
   p : @csc.CscMatrix,
   a : @csc.CscMatrix,
+  px_idx : FixedArray[Int32]?,
+  ax_idx : FixedArray[Int32]?,
 ) -> Bool {
-  for pidx in 0..<p.nnz() {
+  let p_count = match px_idx {
+    Some(idx) => idx.length()
+    None => p.nnz()
+  }
+  for j in 0..<p_count {
+    let pidx = match px_idx {
+      Some(idx) => idx[j]
+      None => j
+    }
     let kidx = self.p_to_kkt[pidx]
     self.kkt.x[kidx] = p.x[pidx]
     let row = p.i[pidx]
@@ -283,9 +302,16 @@ fn KktSolver::update_matrices(
       self.kkt.x[kidx] = self.kkt.x[kidx] + self.sigma
     }
   }
-  for aidx in 0..<a.nnz() {
+  let a_count = match ax_idx {
+    Some(idx) => idx.length()
+    None => a.nnz()
+  }
+  for j in 0..<a_count {
+    let aidx = match ax_idx {
+      Some(idx) => idx[j]
+      None => j
+    }
     self.kkt.x[self.a_to_kkt[aidx]] = a.x[aidx]
   }
-  let ok = (Some(self.ldl.refactor(self.kkt)) catch { _ => None }) is Some(_)
-  ok && self.ldl.positive_pivots() == p.n
+  self.refactor()
 }

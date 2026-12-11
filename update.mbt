@@ -133,30 +133,68 @@ pub fn Solver::update_data_vec(
 }
 
 ///|
-/// Replaces all values of P (upper triangle, same pattern) and/or A (same
-/// pattern), in original units, rescales and refactorises.
+fn validate_matrix_update(
+  name : String,
+  nnz : Int32,
+  values : FixedArray[Double]?,
+  indices : FixedArray[Int32]?,
+) -> Unit raise OsqpError {
+  match (values, indices) {
+    (Some(v), Some(idx)) => {
+      if v.length() != idx.length() {
+        raise InvalidData(
+          "\{name} values and indices must have the same length",
+        )
+      }
+      if idx.length() > nnz {
+        raise InvalidData(
+          "\{name} has \{nnz} stored entries, got \{idx.length()} indices",
+        )
+      }
+      for i in idx {
+        if i < 0 || i >= nnz {
+          raise InvalidData("\{name} index \{i} is outside 0..<\{nnz}")
+        }
+      }
+    }
+    (Some(v), None) =>
+      if v.length() != nnz {
+        raise InvalidData(
+          "\{name} has \{nnz} stored entries, got \{v.length()}",
+        )
+      }
+    (None, Some(_)) => raise InvalidData("\{name} indices require new values")
+    (None, None) => ()
+  }
+}
+
+///|
+/// Updates P (upper triangle) and/or A in original units, with a fixed pattern.
+/// `px_idx` and `ax_idx` select zero-based positions in the CSC value arrays.
+/// For each supplied value array, omitting its indices replaces all values.
+/// Indexed writes use the order given, including repeated positions.
+/// If refactorisation fails, correct the values before calling `solve` again.
 pub fn Solver::update_data_mat(
   self : Solver,
   px? : FixedArray[Double],
   ax? : FixedArray[Double],
+  px_idx? : FixedArray[Int32],
+  ax_idx? : FixedArray[Int32],
 ) -> Unit raise OsqpError {
-  self.reset_info()
-  if px is Some(v) && v.length() != self.p.nnz() {
-    raise InvalidData("P has \{self.p.nnz()} stored entries, got \{v.length()}")
-  }
-  if ax is Some(v) && v.length() != self.a.nnz() {
-    raise InvalidData("A has \{self.a.nnz()} stored entries, got \{v.length()}")
-  }
+  validate_matrix_update("P", self.p.nnz(), px, px_idx)
+  validate_matrix_update("A", self.a.nnz(), ax, ax_idx)
   if self.scaling is Some(sc) {
     unscale_data(self.p, self.q, self.a, self.l, self.u, sc)
   }
   if px is Some(v) {
-    self.p.update_values(v)
+    self.p.update_values(v, idx?=px_idx)
   }
   if ax is Some(v) {
-    self.a.update_values(v)
+    self.a.update_values(v, idx?=ax_idx)
   }
-  if self.scaling is Some(sc) {
+  // OSQP rescales the entire problem, so every KKT entry from P and A
+  // needs refreshing when scaling is enabled.
+  let (kkt_px_idx, kkt_ax_idx) = if self.scaling is Some(sc) {
     scale_data(
       self.settings.scaling,
       self.p,
@@ -166,8 +204,13 @@ pub fn Solver::update_data_mat(
       self.u,
       sc,
     )
+    (None, None)
+  } else {
+    (px_idx, ax_idx)
   }
-  if !self.kkt.update_matrices(self.p, self.a) {
+  let ok = self.kkt.update_matrices(self.p, self.a, kkt_px_idx, kkt_ax_idx)
+  self.reset_info()
+  if !ok {
     raise NonConvexProblem
   }
 }

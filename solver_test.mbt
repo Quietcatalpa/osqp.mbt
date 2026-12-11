@@ -77,3 +77,100 @@ test "infinite bounds are accepted" {
   // minimiser of x^2 - 2x is 1
   assert_true((s.solution.x[0] - 1.0).abs() < 1.0e-3)
 }
+
+///|
+test "matrix updates validate both matrices before modifying the solver" {
+  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+  let solver = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
+    1.0, 0.7, 0.7,
+  ])
+  let control = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
+    1.0, 0.7, 0.7,
+  ])
+  solver.solve()
+  control.solve()
+  let invalid_updates : Array[() -> Unit raise @osqp.OsqpError] = [
+    () => solver.update_data_mat(px=[3.0]),
+    () => solver.update_data_mat(ax_idx=[0]),
+    () => solver.update_data_mat(px=[3.0], px_idx=[0, 1]),
+    () => solver.update_data_mat(px=[3.0], px_idx=[-1]),
+    () => solver.update_data_mat(px=[3.0, 3.0, 3.0, 3.0], px_idx=[0, 0, 0, 0]),
+    () => solver.update_data_mat(px=[3.0], px_idx=[0], ax=[1.1], ax_idx=[4]),
+  ]
+  for update in invalid_updates {
+    let rejected = try {
+      update()
+      false
+    } catch {
+      @osqp.InvalidData(_) => true
+      _ => false
+    }
+    assert_true(rejected)
+    assert_eq(solver.info.status, control.info.status)
+  }
+  solver.solve()
+  control.solve()
+  assert_eq(solver.info.iter, control.info.iter)
+  assert_true(same_bits(solver.info.obj_val, control.info.obj_val))
+  check_bits("x", solver.solution.x, control.solution.x)
+  check_bits("y", solver.solution.y, control.solution.y)
+}
+
+///|
+test "matrix updates accept empty selections and write duplicate positions in order" {
+  let p = @csc.CscMatrix::diag(2, 2.0)
+  let a = @csc.CscMatrix::zeros(1, 2)
+  let settings = @osqp.Settings::new()
+  settings.scaling = 0
+  let solver = @osqp.Solver::setup(p, [-2.0, -2.0], a, [-1.0], [1.0], settings~)
+  let control = @osqp.Solver::setup(
+    p,
+    [-2.0, -2.0],
+    a,
+    [-1.0],
+    [1.0],
+    settings~,
+  )
+  solver.update_data_mat(px=[], px_idx=[], ax=[], ax_idx=[])
+  solver.update_data_mat(px=[3.0, 4.0], px_idx=[0, 0])
+  control.update_data_mat(px=[4.0, 2.0], ax=[])
+  solver.solve()
+  control.solve()
+  assert_eq(solver.info.iter, control.info.iter)
+  assert_true(same_bits(solver.info.obj_val, control.info.obj_val))
+  check_bits("x", solver.solution.x, control.solution.x)
+  check_bits("y", solver.solution.y, control.solution.y)
+}
+
+///|
+test "a failed matrix refactorisation requires a correction before solving" {
+  let p = @csc.CscMatrix::diag(1, 2.0)
+  let a = @csc.CscMatrix::zeros(1, 1)
+  let settings = @osqp.Settings::new()
+  settings.scaling = 0
+  let solver = @osqp.Solver::setup(p, [-2.0], a, [-1.0], [1.0], settings~)
+  for value in [-1.0, -settings.sigma] {
+    let failed_update = try {
+      solver.update_data_mat(px=[value], px_idx=[0])
+      false
+    } catch {
+      @osqp.NonConvexProblem => true
+      _ => false
+    }
+    assert_true(failed_update)
+    solver.update_data_vec(q=[-2.0])
+    let failed_solve = try {
+      solver.solve()
+      false
+    } catch {
+      @osqp.NonConvexProblem => true
+      _ => false
+    }
+    assert_true(failed_solve)
+  }
+  solver.update_data_mat(px=[2.0], px_idx=[0])
+  solver.solve()
+  assert_eq(solver.info.status, @osqp.Solved)
+  assert_true((solver.solution.x[0] - 1.0).abs() < 1.0e-3)
+}

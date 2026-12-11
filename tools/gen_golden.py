@@ -462,6 +462,34 @@ def solver_cases():
     cases.append(("polish_no_refinement", random_qp(rng, 10, 12, 0.3), dict(polishing=1, polish_refine_iter=0), []))
     cases.append(("polish_docs_no_refinement", docs, dict(polishing=1, polish_refine_iter=0), []))
     cases.append(("polish_then_update", seq, dict(polishing=1), [("update_vec", dict(q=q2))]))
+
+    # Indexed updates exercise both KKT paths after an initial warm solve.
+    cases.append(("update_p_indexed_scaled", docs, {}, [
+        ("update_mat", dict(Px=[1.35], Px_idx=[1])),
+        ("update_mat", dict(Px=[2.7, 4.5], Px_idx=[2, 0])),
+    ]))
+    cases.append(("update_a_indexed_scaled", docs, {}, [
+        ("update_mat", dict(Ax=[0.9, 1.1], Ax_idx=[3, 0])),
+    ]))
+    cases.append(("update_both_indexed_scaled", base, {}, [
+        ("update_mat", dict(Px=[base[0].data[-1] * 1.25], Px_idx=[base[0].nnz - 1],
+                            Ax=[0.0, base[2].data[0] * 1.05], Ax_idx=[base[2].nnz - 1, 0])),
+        ("update_mat", dict(Ax=[base[2].data[-1]], Ax_idx=[base[2].nnz - 1])),
+    ]))
+    cases.append(("update_p_indexed_unscaled", docs, dict(scaling=0), [
+        ("update_mat", dict(Px=[2.8, 0.75], Px_idx=[2, 1])),
+    ]))
+    cases.append(("update_a_indexed_unscaled", docs, dict(scaling=0), [
+        ("update_mat", dict(Ax=[0.0, 1.2], Ax_idx=[3, 0])),
+    ]))
+    cases.append(("update_both_indexed_unscaled", seq, dict(scaling=0), [
+        ("update_mat", dict(Px=[seq[0].data[0] + 0.25], Px_idx=[0],
+                            Ax=[seq[2].data[0] * 0.95], Ax_idx=[0])),
+    ]))
+    cases.append(("update_indexed_and_full", docs, dict(scaling=0), [
+        ("update_mat", dict(Px=[1.25], Px_idx=[1], Ax=[1.1, 1.0, 0.95, 1.0])),
+        ("update_mat", dict(Px=[3.5, 0.5, 2.5], Ax=[0.9], Ax_idx=[2])),
+    ]))
     return cases
 
 
@@ -474,7 +502,7 @@ def gen_solver():
         n = P.shape[0]
         m = A.shape[0]
         model = osqp.OSQP()
-        model.setup(sp.csc_matrix(P), q, sp.csc_matrix(A), l, u, verbose=False, **settings)
+        model.setup(P.copy(), q, A.copy(), l, u, verbose=False, **settings)
         res = model.solve()
         code, rec = result_code(res)
         records = [rec]
@@ -493,8 +521,15 @@ def gen_solver():
                 parts = ", ".join(f"{k}={mbt_floats(v)}" for k, v in args.items())
                 lines.append(f"  solver.warm_start({parts})")
             elif kind == "update_mat":
-                model.update(**args)
-                lines.append(f"  solver.update_data_mat(px={mbt_floats(args['Px'])})")
+                model.update(**{
+                    key: np.array(values, dtype=np.int32 if key.endswith("_idx") else np.float64)
+                    for key, values in args.items()
+                })
+                parts = ", ".join(
+                    f"{key.lower()}={mbt_ints(values) if key.endswith('_idx') else mbt_floats(values)}"
+                    for key, values in args.items()
+                )
+                lines.append(f"  solver.update_data_mat({parts})")
             res = model.solve()
             code, rec = result_code(res)
             records.append(rec)
@@ -653,7 +688,7 @@ test "golden maros-meszaros {name}" {{
   let objective = solver.info.obj_val + prob.c0
   assert_true(
     (objective - {mbt_float(MM_OPTIMA[name])}).abs() <= 1.0e-6 * (1.0 + {mbt_float(abs(MM_OPTIMA[name]))} + prob.c0.abs()),
-    msg="objective \{{objective}}",
+    msg="objective \\{{objective}}",
   )
 }}
 """)
