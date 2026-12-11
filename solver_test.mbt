@@ -1,10 +1,35 @@
 ///|
+fn new_docs_solver(
+  settings~ : @osqp.Settings = @osqp.Settings::new(),
+) -> @osqp.Solver raise Error {
+  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+  @osqp.Solver::setup(
+    p,
+    [1.0, 1.0],
+    a,
+    [1.0, 0.0, 0.0],
+    [1.0, 0.7, 0.7],
+    settings~,
+  )
+}
+
+///|
+fn check_matching_solutions(
+  actual : @osqp.Solver,
+  control : @osqp.Solver,
+) -> Unit raise Error {
+  assert_eq(actual.info.iter, control.info.iter)
+  assert_true(same_bits(actual.info.obj_val, control.info.obj_val))
+  check_bits("x", actual.solution.x, control.solution.x)
+  check_bits("y", actual.solution.y, control.solution.y)
+}
+
+///|
 /// The example from OSQP's documentation; the expected values are what
 /// OSQP 1.1.3 returns, compared bit for bit.
 test "OSQP documentation example, bit for bit" {
-  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
-  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
-  let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+  let s = new_docs_solver()
   s.solve()
   inspect(s.info.status.message(), content="solved")
   inspect(s.info.iter, content="25")
@@ -57,19 +82,10 @@ test "iteration history is optional and starts fresh for each solve" {
 
 ///|
 test "iteration history preserves the ADMM checkpoint and polished result" {
-  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
-  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
   let settings = @osqp.Settings::new()
   settings.record_history = true
   settings.warm_starting = false
-  let solver = @osqp.Solver::setup(
-    p,
-    [1.0, 1.0],
-    a,
-    [1.0, 0.0, 0.0],
-    [1.0, 0.7, 0.7],
-    settings~,
-  )
+  let solver = new_docs_solver(settings~)
   solver.solve()
   let admm = check_final_iteration(solver.info)[0]
 
@@ -94,47 +110,56 @@ test "iteration history preserves the ADMM checkpoint and polished result" {
 test "invalid data and settings are rejected" {
   let p = @csc.CscMatrix::from_dense([[1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])
-  let r1 = try {
+  let reversed_bounds_rejected = try {
     ignore(@osqp.Solver::setup(p, [1.0, 1.0], a, [2.0], [1.0]))
-    "ok"
+    false
   } catch {
-    @osqp.InvalidData(_) => "InvalidData"
-    _ => "other"
+    @osqp.InvalidData(_) => true
+    _ => false
   }
-  inspect(r1, content="InvalidData")
+  assert_true(reversed_bounds_rejected, msg="expected InvalidData for l > u")
   let lower = @csc.CscMatrix::from_dense([[1.0, 0.0], [1.0, 1.0]])
-  let r2 = try {
+  let lower_triangle_rejected = try {
     ignore(@osqp.Solver::setup(lower, [1.0, 1.0], a, [0.0], [1.0]))
-    "ok"
+    false
   } catch {
-    @osqp.InvalidData(_) => "InvalidData"
-    _ => "other"
+    @osqp.InvalidData(_) => true
+    _ => false
   }
-  inspect(r2, content="InvalidData")
+  assert_true(
+    lower_triangle_rejected,
+    msg="expected InvalidData for a lower-triangular entry in P",
+  )
   let s = @osqp.Settings::new()
   s.alpha = 2.5
-  let r3 = try {
+  let invalid_alpha_rejected = try {
     ignore(@osqp.Solver::setup(p, [1.0, 1.0], a, [0.0], [1.0], settings=s))
-    "ok"
+    false
   } catch {
-    @osqp.InvalidSettings(_) => "InvalidSettings"
-    _ => "other"
+    @osqp.InvalidSettings(_) => true
+    _ => false
   }
-  inspect(r3, content="InvalidSettings")
+  assert_true(
+    invalid_alpha_rejected,
+    msg="expected InvalidSettings for alpha above 2",
+  )
 }
 
 ///|
 test "a non-convex objective is detected at setup" {
   let p = @csc.CscMatrix::from_dense([[-1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])
-  let r = try {
+  let rejected = try {
     ignore(@osqp.Solver::setup(p, [0.0, 0.0], a, [0.0], [1.0]))
-    "ok"
+    false
   } catch {
-    @osqp.NonConvexProblem => "NonConvexProblem"
-    _ => "other"
+    @osqp.NonConvexProblem => true
+    _ => false
   }
-  inspect(r, content="NonConvexProblem")
+  assert_true(
+    rejected,
+    msg="expected NonConvexProblem for a non-convex objective",
+  )
 }
 
 ///|
@@ -152,14 +177,8 @@ test "infinite bounds are accepted" {
 
 ///|
 test "matrix updates validate both matrices before modifying the solver" {
-  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
-  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
-  let solver = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
-    1.0, 0.7, 0.7,
-  ])
-  let control = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
-    1.0, 0.7, 0.7,
-  ])
+  let solver = new_docs_solver()
+  let control = new_docs_solver()
   solver.solve()
   control.solve()
   let invalid_updates : Array[() -> Unit raise @osqp.OsqpError] = [
@@ -183,10 +202,7 @@ test "matrix updates validate both matrices before modifying the solver" {
   }
   solver.solve()
   control.solve()
-  assert_eq(solver.info.iter, control.info.iter)
-  assert_true(same_bits(solver.info.obj_val, control.info.obj_val))
-  check_bits("x", solver.solution.x, control.solution.x)
-  check_bits("y", solver.solution.y, control.solution.y)
+  check_matching_solutions(solver, control)
 }
 
 ///|
@@ -209,10 +225,7 @@ test "matrix updates accept empty selections and write duplicate positions in or
   control.update_data_mat(px=[4.0, 2.0], ax=[])
   solver.solve()
   control.solve()
-  assert_eq(solver.info.iter, control.info.iter)
-  assert_true(same_bits(solver.info.obj_val, control.info.obj_val))
-  check_bits("x", solver.solution.x, control.solution.x)
-  check_bits("y", solver.solution.y, control.solution.y)
+  check_matching_solutions(solver, control)
 }
 
 ///|
