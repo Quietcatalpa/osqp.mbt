@@ -1,12 +1,24 @@
 {
  "HS21": {
   "c0": -100.0,
+  "m": 1,
+  "n": 2,
   "objective": -99.96,
   "published": -99.9599999,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null
+   ],
    "iter": 75,
+   "prim_inf_cert": [
+    null,
+    null,
+    null
+   ],
    "rho_updates": 1,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     0.03999999999999998,
     0.040000000000000216,
@@ -30,12 +42,34 @@
  },
  "HS268": {
   "c0": 14463.0,
+  "m": 5,
+  "n": 5,
   "objective": 0.00020592491273419,
   "published": 5.73107049e-07,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "iter": 250,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 1,
    "status": "solved",
+   "status_polish": 2,
    "values": [
     -14462.999794075087,
     -14462.973178318915,
@@ -69,12 +103,26 @@
  },
  "HS35": {
   "c0": 9.0,
+  "m": 1,
+  "n": 3,
   "objective": 0.11111111111111249,
   "published": 0.111111111,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null,
+    null
+   ],
    "iter": 50,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 0,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     -8.888888888888888,
     -8.88888888888889,
@@ -100,12 +148,26 @@
  },
  "HS35MOD": {
   "c0": 9.0,
+  "m": 1,
+  "n": 3,
   "objective": 0.25,
   "published": 0.25,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null,
+    null
+   ],
    "iter": 50,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 0,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     -8.75,
     -8.750000000000002,
@@ -131,12 +193,32 @@
  },
  "HS51": {
   "c0": 6.0,
+  "m": 3,
+  "n": 5,
   "objective": 8.881784197001252e-16,
   "published": 8.8817842e-16,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "iter": 50,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 0,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     -5.999999999999999,
     -5.999999999999999,
@@ -168,12 +250,32 @@
  },
  "HS52": {
   "c0": 6.0,
+  "m": 3,
+  "n": 5,
   "objective": 5.326647564469914,
   "published": 5.32664756,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "iter": 50,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 0,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     -0.6733524355300864,
     -0.673352435530086,
@@ -205,12 +307,25 @@
  },
  "QPTEST": {
   "c0": 0.0,
+  "m": 2,
+  "n": 2,
   "objective": 4.371875,
   "published": 4.371875,
   "record": {
+   "dual_inf_cert": [
+    null,
+    null
+   ],
    "iter": 75,
+   "prim_inf_cert": [
+    null,
+    null,
+    null,
+    null
+   ],
    "rho_updates": 1,
    "status": "solved",
+   "status_polish": 1,
    "values": [
     4.371875,
     4.371875,

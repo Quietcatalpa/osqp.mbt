@@ -722,6 +722,7 @@ test "golden index tracking with binding turnover limit" {{
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
              "QPTEST": 4.37187500e00}
+MM_SETTINGS = dict(eps_abs=1e-6, eps_rel=1e-6, polishing=1, max_iter=20000)
 
 
 def read_qps(text):
@@ -827,13 +828,17 @@ def gen_qps():
     for name in sorted(MM_OPTIMA):
         text = (folder / f"{name}.QPS").read_text(encoding="utf-8")
         P, q, A, l, u, c0 = read_qps(text)
-        settings = dict(eps_abs=1e-6, eps_rel=1e-6, polishing=1, max_iter=20000)
         model = osqp.OSQP()
-        model.setup(P, q, A, l, u, verbose=False, **settings)
+        model.setup(P, q, A, l, u, verbose=False, **MM_SETTINGS)
         res = model.solve()
         code, rec = result_code(res)
+        rec["status_polish"] = int(res.info.status_polish)
+        for field in ("prim_inf_cert", "dual_inf_cert"):
+            rec[field] = [None if math.isnan(v) else v for v in nanify(getattr(res, field))]
         obj = res.info.obj_val + c0
-        payload[name] = dict(record=rec, c0=c0, objective=obj, published=MM_OPTIMA[name])
+        n = P.shape[0]
+        m = A.shape[0] - n
+        payload[name] = dict(record=rec, n=n, m=m, c0=c0, objective=obj, published=MM_OPTIMA[name])
         lines = "\n".join("  #|" + ln for ln in text.splitlines())
         body.append(f"""
 ///|
@@ -845,19 +850,26 @@ test "golden maros-meszaros {name}" {{
   let prob = @qps.parse(qps_{name.lower()})
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), {n})
+  assert_eq(prob.con_names.length(), {m})
+  assert_eq(p.p, {mbt_ints(P.indptr)})
+  assert_eq(p.i, {mbt_ints(P.indices)})
+  assert_eq(a.p, {mbt_ints(A.indptr)})
+  assert_eq(a.i, {mbt_ints(A.indices)})
   check_bits("q", q, {mbt_floats(q)})
   check_bits("P", p.x, {mbt_floats(P.data)})
   check_bits("A", a.x, {mbt_floats(A.data)})
   check_bits("l", l, {mbt_floats(l)})
   check_bits("u", u, {mbt_floats(u)})
-  assert_eq(prob.c0, {mbt_float(c0)})
-{settings_code(settings)}
+  assert_true(same_bits(prob.c0, {mbt_float(c0)}))
+{settings_code(MM_SETTINGS)}
   let solver = @osqp.Solver::setup(p, q, a, l, u, settings=s)
   solver.solve()
 {code}
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, {mbt_float(obj)}))
   assert_true(
     (objective - {mbt_float(MM_OPTIMA[name])}).abs() <= 1.0e-6 * (1.0 + {mbt_float(abs(MM_OPTIMA[name]))} + prob.c0.abs()),
     msg="objective \\{{objective}}",

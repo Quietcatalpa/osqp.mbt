@@ -191,8 +191,8 @@ on `w` and returns `0.03923798370358832` percentage points squared.
 | `solver.update_rho(rho)` | change the ADMM step size |
 | `Settings::new()` + fields | `eps_abs`, `eps_rel`, `max_iter`, `polishing`, `scaling`, `rho`, `alpha`, `adaptive_rho`, ... (OSQP 1.x defaults) |
 | `settings.record_history`, `info.iteration_history` | opt in to an `Array[IterationInfo]` for the latest solve (`None` by default) |
-| `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible(Inaccurate)`, `DualInfeasible(Inaccurate)`, `MaxIterReached`, `NonConvex` |
-| `@qps.parse(text)`, `.to_osqp()` | read a QPS file (Maros-Meszaros format) |
+| `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible`, `PrimalInfeasibleInaccurate`, `DualInfeasible`, `DualInfeasibleInaccurate`, `MaxIterReached`, `NonConvex`, `Unsolved` |
+| `@qps.parse(text)`, `problem.to_osqp()` | parse QPS text and return `(P, q, A, l, u)` for setup, including variable-bound rows. The separate objective constant is `problem.c0`. |
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
 | `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 
@@ -235,7 +235,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
-| QPS reader + solver | 7 Maros-Meszaros problems (HS21, HS35, HS35MOD, HS51, HS52, HS268, QPTEST) | data equal an independent Python reader; solves bit for bit; objectives match the **published optima** |
+| QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc and JS. The table below compares objectives with the published optima. |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 
@@ -244,6 +244,45 @@ python -m pip install -r tools/requirements.txt   # only to regenerate golden da
 python tools/gen_golden.py
 moon test --frozen
 ```
+
+### Maros–Mészáros results
+
+All seven cases use `eps_abs = eps_rel = 1e-6`, polishing enabled, and
+`max_iter = 20000`. Constraint counts are the original QPS rows before variable
+bounds are appended. Objectives include the QPS constant. Relative error is
+`abs(objective - published optimum) / abs(published optimum)`, computed before
+rounding the displayed values. HS268 reaches the same stopping point as
+OSQP 1.1.3, and its published optimum is close enough to zero that an absolute
+objective difference of about 0.000205 produces a large relative error.
+[Published optima and QPS provenance](testdata/maros_meszaros/SOURCE.md).
+
+<!-- maros-meszaros-table:start -->
+| Problem | Variables | Constraints | Status | Iterations | Objective | Published optimum | Relative error | Bitwise vs OSQP 1.1.3 | wasm-gc (&micro;s) | JS (&micro;s) |
+|---|---:|---:|---|---:|---:|---:|---:|---|---:|---:|
+| HS21 | 2 | 1 | solved | 75 | -99.96 | -99.9599999 | 1.000e-09 | Yes | 7.17 | 18.44 |
+| HS268 | 5 | 5 | solved | 250 | 0.000205924912734 | 5.73107049e-07 | 3.583e+02 | Yes | 46.21 | 116.48 |
+| HS35 | 3 | 1 | solved | 50 | 0.111111111111 | 0.111111111 | 1.000e-09 | Yes | 5.47 | 15.52 |
+| HS35MOD | 3 | 1 | solved | 50 | 0.25 | 0.25 | 0.000e+00 | Yes | 5.26 | 16.56 |
+| HS51 | 5 | 3 | solved | 50 | 8.881784197e-16 | 8.8817842e-16 | 3.376e-10 | Yes | 8.13 | 25.32 |
+| HS52 | 5 | 3 | solved | 50 | 5.32664756447 | 5.32664756 | 8.392e-10 | Yes | 8.75 | 23.28 |
+| QPTEST | 2 | 2 | solved | 75 | 4.371875 | 4.371875 | 0.000e+00 | Yes | 6.08 | 17.05 |
+<!-- maros-meszaros-table:end -->
+
+“Yes” covers both backends. The comparison checks status, iterations, polishing
+status, ρ updates, objectives, residuals, the gap, ρ estimate, primal-dual
+integral, relative KKT error, solution vectors, and infeasibility certificates.
+OSQP's unavailable-value sentinel is mapped to NaN before comparison.
+
+Times are wall-clock microseconds per `Solver::solve()`, including polishing.
+For each case and backend, the runner prepares 128 fresh solvers per batch,
+times their solves with MoonBit's monotonic clock, and divides by 128. The table
+reports the median of 11 batches after four warmup batches. File I/O, parsing,
+setup, compilation, and process startup are outside the timed interval. The
+measurements use release builds on Windows (build 26300), Intel Core i9-14900HX,
+MoonBit 0.1.20261207 with moonrun for wasm-gc, and Node.js 24.15.0 for JS.
+
+With the verification dependencies installed, regenerate the table with
+`python tools/gen_maros_table.py --write`.
 
 ### What the comparison found in OSQP itself
 

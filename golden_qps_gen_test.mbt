@@ -28,12 +28,18 @@ test "golden maros-meszaros HS21" {
   let prob = @qps.parse(qps_hs21)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 2)
+  assert_eq(prob.con_names.length(), 1)
+  assert_eq(p.p, [0, 1, 2])
+  assert_eq(p.i, [0, 1])
+  assert_eq(a.p, [0, 2, 4])
+  assert_eq(a.i, [0, 1, 0, 2])
   check_bits("q", q, [0.0, 0.0])
   check_bits("P", p.x, [0.02, 2.0])
   check_bits("A", a.x, [10.0, 1.0, -1.0, 1.0])
   check_bits("l", l, [10.0, 2.0, -50.0])
   check_bits("u", u, [@double.infinity, 50.0, 50.0])
-  assert_eq(prob.c0, -100.0)
+  assert_true(same_bits(prob.c0, -100.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -59,6 +65,7 @@ test "golden maros-meszaros HS21" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, -99.96))
   assert_true(
     (objective - -99.9599999).abs() <=
     1.0e-6 * (1.0 + 99.9599999 + prob.c0.abs()),
@@ -129,6 +136,15 @@ test "golden maros-meszaros HS268" {
   let prob = @qps.parse(qps_hs268)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 5)
+  assert_eq(prob.con_names.length(), 5)
+  assert_eq(p.p, [0, 1, 3, 6, 10, 15])
+  assert_eq(p.i, [0, 0, 1, 0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 3, 4])
+  assert_eq(a.p, [0, 6, 12, 18, 24, 30])
+  assert_eq(a.i, [
+    0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 6, 0, 1, 2, 3, 4, 7, 0, 1, 2, 3, 4, 8, 0, 1,
+    2, 3, 4, 9,
+  ])
   check_bits("q", q, [18340.0, -34198.0, 4542.0, 8672.0, 86.0])
   check_bits("P", p.x, [
     20394.0, -24908.0, 41818.0, -2026.0, -3466.0, 3510.0, 3896.0, -9828.0, 2178.0,
@@ -147,7 +163,7 @@ test "golden maros-meszaros HS268" {
     @double.infinity, @double.infinity, @double.infinity, @double.infinity, @double.infinity,
     @double.infinity, @double.infinity, @double.infinity, @double.infinity, @double.infinity,
   ])
-  assert_eq(prob.c0, 14463.0)
+  assert_true(same_bits(prob.c0, 14463.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -186,6 +202,7 @@ test "golden maros-meszaros HS268" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 0.00020592491273419))
   assert_true(
     (objective - 5.73107049e-07).abs() <=
     1.0e-6 * (1.0 + 5.73107049e-07 + prob.c0.abs()),
@@ -221,6 +238,12 @@ test "golden maros-meszaros HS35" {
   let prob = @qps.parse(qps_hs35)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 3)
+  assert_eq(prob.con_names.length(), 1)
+  assert_eq(p.p, [0, 1, 3, 5])
+  assert_eq(p.i, [0, 0, 1, 0, 2])
+  assert_eq(a.p, [0, 2, 4, 6])
+  assert_eq(a.i, [0, 1, 0, 2, 0, 3])
   check_bits("q", q, [-8.0, -6.0, -4.0])
   check_bits("P", p.x, [4.0, 2.0, 4.0, 2.0, 2.0])
   check_bits("A", a.x, [-1.0, 1.0, -1.0, 1.0, -2.0, 1.0])
@@ -228,7 +251,7 @@ test "golden maros-meszaros HS35" {
   check_bits("u", u, [
     @double.infinity, @double.infinity, @double.infinity, @double.infinity,
   ])
-  assert_eq(prob.c0, 9.0)
+  assert_true(same_bits(prob.c0, 9.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -256,6 +279,7 @@ test "golden maros-meszaros HS35" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 0.11111111111111249))
   assert_true(
     (objective - 0.111111111).abs() <=
     1.0e-6 * (1.0 + 0.111111111 + prob.c0.abs()),
@@ -292,12 +316,18 @@ test "golden maros-meszaros HS35MOD" {
   let prob = @qps.parse(qps_hs35mod)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 3)
+  assert_eq(prob.con_names.length(), 1)
+  assert_eq(p.p, [0, 1, 3, 5])
+  assert_eq(p.i, [0, 0, 1, 0, 2])
+  assert_eq(a.p, [0, 2, 4, 6])
+  assert_eq(a.i, [0, 1, 0, 2, 0, 3])
   check_bits("q", q, [-8.0, -6.0, -4.0])
   check_bits("P", p.x, [4.0, 2.0, 4.0, 2.0, 2.0])
   check_bits("A", a.x, [-1.0, 1.0, -1.0, 1.0, -2.0, 1.0])
   check_bits("l", l, [-3.0, 0.0, 0.5, 0.0])
   check_bits("u", u, [@double.infinity, @double.infinity, 0.5, @double.infinity])
-  assert_eq(prob.c0, 9.0)
+  assert_true(same_bits(prob.c0, 9.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -325,6 +355,7 @@ test "golden maros-meszaros HS35MOD" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 0.25))
   assert_true(
     (objective - 0.25).abs() <= 1.0e-6 * (1.0 + 0.25 + prob.c0.abs()),
     msg="objective \{objective}",
@@ -372,6 +403,12 @@ test "golden maros-meszaros HS51" {
   let prob = @qps.parse(qps_hs51)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 5)
+  assert_eq(prob.con_names.length(), 3)
+  assert_eq(p.p, [0, 1, 3, 5, 6, 7])
+  assert_eq(p.i, [0, 0, 1, 1, 2, 3, 4])
+  assert_eq(a.p, [0, 2, 5, 7, 9, 12])
+  assert_eq(a.i, [0, 3, 0, 2, 4, 1, 5, 1, 6, 1, 2, 7])
   check_bits("q", q, [0.0, -4.0, -4.0, -2.0, -2.0])
   check_bits("P", p.x, [2.0, -2.0, 4.0, 2.0, 2.0, 2.0, 2.0])
   check_bits("A", a.x, [
@@ -385,7 +422,7 @@ test "golden maros-meszaros HS51" {
     4.0, 0.0, 0.0, @double.infinity, @double.infinity, @double.infinity, @double.infinity,
     @double.infinity,
   ])
-  assert_eq(prob.c0, 6.0)
+  assert_true(same_bits(prob.c0, 6.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -419,6 +456,7 @@ test "golden maros-meszaros HS51" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 8.881784197001252e-16))
   assert_true(
     (objective - 8.8817842e-16).abs() <=
     1.0e-6 * (1.0 + 8.8817842e-16 + prob.c0.abs()),
@@ -466,6 +504,12 @@ test "golden maros-meszaros HS52" {
   let prob = @qps.parse(qps_hs52)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 5)
+  assert_eq(prob.con_names.length(), 3)
+  assert_eq(p.p, [0, 1, 3, 5, 6, 7])
+  assert_eq(p.i, [0, 0, 1, 1, 2, 3, 4])
+  assert_eq(a.p, [0, 2, 5, 7, 9, 12])
+  assert_eq(a.i, [0, 3, 0, 2, 4, 1, 5, 1, 6, 1, 2, 7])
   check_bits("q", q, [0.0, -4.0, -4.0, -2.0, -2.0])
   check_bits("P", p.x, [32.0, -8.0, 4.0, 2.0, 2.0, 2.0, 2.0])
   check_bits("A", a.x, [
@@ -479,7 +523,7 @@ test "golden maros-meszaros HS52" {
     0.0, 0.0, 0.0, @double.infinity, @double.infinity, @double.infinity, @double.infinity,
     @double.infinity,
   ])
-  assert_eq(prob.c0, 6.0)
+  assert_true(same_bits(prob.c0, 6.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -517,6 +561,7 @@ test "golden maros-meszaros HS52" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 5.326647564469914))
   assert_true(
     (objective - 5.32664756).abs() <=
     1.0e-6 * (1.0 + 5.32664756 + prob.c0.abs()),
@@ -551,12 +596,18 @@ test "golden maros-meszaros QPTEST" {
   let prob = @qps.parse(qps_qptest)
   let (p, q, a, l, u) = prob.to_osqp()
   // the data equal what an independent Python reader builds
+  assert_eq(prob.var_names.length(), 2)
+  assert_eq(prob.con_names.length(), 2)
+  assert_eq(p.p, [0, 1, 3])
+  assert_eq(p.i, [0, 0, 1])
+  assert_eq(a.p, [0, 3, 6])
+  assert_eq(a.i, [0, 1, 2, 0, 1, 3])
   check_bits("q", q, [1.5, -2.0])
   check_bits("P", p.x, [8.0, 2.0, 10.0])
   check_bits("A", a.x, [2.0, -1.0, 1.0, 1.0, 2.0, 1.0])
   check_bits("l", l, [2.0, @double.neg_infinity, 0.0, 0.0])
   check_bits("u", u, [@double.infinity, 6.0, 20.0, @double.infinity])
-  assert_eq(prob.c0, 0.0)
+  assert_true(same_bits(prob.c0, 0.0))
   let s = @osqp.Settings::new()
   s.eps_abs = 1.0e-06
   s.eps_rel = 1.0e-06
@@ -584,6 +635,7 @@ test "golden maros-meszaros QPTEST" {
   // the published optimal value of the test set (relative to the size of the
   // objective's terms: HS268's optimum ~0 is a cancellation of ~1e4 terms)
   let objective = solver.info.obj_val + prob.c0
+  assert_true(same_bits(objective, 4.371875))
   assert_true(
     (objective - 4.371875).abs() <= 1.0e-6 * (1.0 + 4.371875 + prob.c0.abs()),
     msg="objective \{objective}",

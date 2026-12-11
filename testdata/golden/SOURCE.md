@@ -36,3 +36,15 @@ sample active returns using linear constraints for every turnover sign pattern.
 bit and the minimum tracking variance to the SLSQP result within `1e-9`.
 [OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
 [NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+
+## Maros–Mészáros QPS
+
+`maros_meszaros/maros_meszaros.json` records the seven bundled problems and
+their published objectives. The independent Python QPS reader in
+`tools/gen_golden.py` builds the matrices and bounds, and the C solver in
+OSQP Python 1.1.3 (Apache-2.0) supplies the reference results. The objective
+adds the QPS constant. Unavailable certificate entries are recorded as
+`null` after mapping OSQP's sentinel to NaN. `golden_qps_gen_test.mbt`
+checks the parsed inputs and solve results on both backends.
+[QPS sources and published values](../maros_meszaros/SOURCE.md),
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).
