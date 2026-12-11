@@ -159,7 +159,7 @@ iteration, residuals and gap in `info`.
 Solve any free-MPS QPS file directly from the command line:
 
 ```bash
-moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
 ```
 
 ```
@@ -179,7 +179,7 @@ assets ([expected output](examples/quickstart/expected_output.txt)).
 
 ### Efficient frontier
 
-`moon run --frozen examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
+`moon run examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
 (fully invested, 40% position caps) once, then sweeps the required return, changing only one bound
 and warm-starting each solve:
 
@@ -223,7 +223,7 @@ For `x = (w, t)`, OSQP receives the upper triangle of the block-diagonal matrix
 dropped for the solve. The example evaluates the full variance at the resulting weights
 and reports its square root as tracking error.
 
-`moon run --frozen examples/tracking` prints the following result:
+`moon run examples/tracking` prints the following result:
 
 ```text
 status              solved
@@ -266,7 +266,7 @@ and zeros elsewhere. The example sets up the solver
 once, calls `update_data_vec` for each new `q`, and calls `warm_start` with
 the previous primal and dual solutions.
 
-Run `moon run --frozen examples/lasso` from the repository root.
+Run `moon run examples/lasso` from the repository root.
 The output counts coefficients with `|xᵢ| > 1e-7` and evaluates the
 original Lasso objective at the fitted coefficients.
 
@@ -301,7 +301,7 @@ OSQP receives the upper triangle of `Pᵢⱼ = yᵢyⱼ K(xᵢ, xⱼ)` in CSC fo
 The example uses a `1e-7` tolerance for comparisons to the bounds,
 and predicts the positive class when `wᵀx + b ≥ 0`.
 
-Run `moon run --frozen examples/svm` from the repository root.
+Run `moon run examples/svm` from the repository root.
 
 ```text
 support vectors: 8
@@ -346,7 +346,7 @@ its iterates on the same measured states. Only the warm solver's first
 acceleration drives the simulation, clamped to the actuator limit to account
 for solve tolerance. Each output row reports the measured state before applying it.
 
-Run `moon run --frozen examples/mpc`. Selected lines from the run follow.
+Run `moon run examples/mpc`. Selected lines from the run follow.
 
 ```text
 step  position (m)  velocity (m/s)  acceleration (m/s^2)  warm iters  cold iters
@@ -492,8 +492,9 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*_gen_test.mbt` files. The test suite contains 187 unit and golden tests across `*_test.mbt` files
-(including 79 generated reference tests) plus 26 executable `mbt check` documentation tests.
+`*_gen_test.mbt` files. The test suite runs 236 tests in `moon test`: 209 unit and golden tests across `*_test.mbt` files
+(79 generated reference tests and 130 handwritten unit and validation tests), 1 whitebox test
+(`tools/qps_parse_bench/synthetic_wbtest.mbt`), and 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -519,8 +520,8 @@ copy of the project.
 python -m pip install -r tools/requirements.txt
 python tools/gen_golden.py
 moon fmt
-moon test --frozen --target wasm-gc
-moon test --frozen --target js
+moon test --target wasm-gc
+moon test --target js
 ```
 
 Compare the 36 JSON files under `testdata/golden/`, the ten generated test files matching
@@ -534,8 +535,8 @@ if needed.
 Measure line coverage on the core library packages with:
 
 ```bash
-moon test --enable-coverage --frozen
-moon coverage analyze --frozen
+moon test --enable-coverage
+moon coverage analyze
 ```
 
 ### Maros–Mészáros results
@@ -596,8 +597,8 @@ nonzeros. The median uses 11 batches after four warmup batches. Text generation,
 file I/O, compilation, `to_osqp()` and solving are outside the timed interval.
 
 ```bash
-moon run --frozen --release --target wasm-gc tools/qps_parse_bench
-moon run --frozen --release --target js tools/qps_parse_bench
+moon run --release --target wasm-gc tools/qps_parse_bench
+moon run --release --target js tools/qps_parse_bench
 ```
 
 ## Not in scope
@@ -627,7 +628,7 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for input validation and indexed matrix updates,
-  and its C solver generates golden results including the iteration history, index tracking, Lasso, SVM and reviewer cases.
+  and its C solver generates golden results including the indexed update, iteration history, index tracking, Lasso, SVM, cart MPC, Maros–Mészáros, and reviewer cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.

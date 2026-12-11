@@ -38,7 +38,7 @@ pub struct Info {
   mut obj_val : Double
   /// Dual objective value.
   mut dual_obj_val : Double
-  /// Duality gap `|obj_val - dual_obj_val|` (or signed gap as computed by OSQP).
+  /// Signed duality gap `obj_val - dual_obj_val` (as computed by OSQP).
   mut duality_gap : Double
   /// Primal residual norm `||Ax - z||_inf`.
   mut prim_res : Double

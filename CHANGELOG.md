@@ -59,4 +59,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refactored `qps::parse` into streaming line-view scanning, section parsing,
   and CSC assembly; separated `cli::run` into argument parsing, solving, and
   report rendering; consolidated golden generation and shared solver test
-  fixtures; named polishing status codes and clarified public API contracts.
+  fixtures; named internal polishing status constants and clarified public API contracts.

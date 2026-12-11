@@ -82,7 +82,8 @@ fn Solver::reset_info(self : Solver) -> Unit {
 ///   IEEE infinities) for missing bounds.
 ///
 /// Lengths and non-`NaN` bounds (with `l[i] <= u[i]` after clamping and
-/// scaling) are validated before mutating solver data or status. A change of
+/// scaling) are validated before mutating solver data or status; `InvalidData`
+/// reports reversed bounds in the original (clamped) units. A change of
 /// constraint type triggers KKT refactorisation when `rho_is_vec` is enabled.
 ///
 /// Errors:
@@ -136,6 +137,35 @@ pub fn Solver::update_data_vec(
 }
 
 ///|
+fn Solver::validate_updated_bounds(
+  self : Solver,
+  l_new : FixedArray[Double],
+  u_new : FixedArray[Double],
+  l : FixedArray[Double]?,
+  u : FixedArray[Double]?,
+) -> Unit raise OsqpError {
+  for i in 0..<self.m {
+    if l_new[i] > u_new[i] {
+      let (l_msg, u_msg) = match self.scaling {
+        Some(sc) => {
+          let l_user = match l {
+            Some(v) => cmax(v[i], -infty)
+            None => self.l[i] * sc.einv[i]
+          }
+          let u_user = match u {
+            Some(v) => cmin(v[i], infty)
+            None => self.u[i] * sc.einv[i]
+          }
+          (l_user, u_user)
+        }
+        None => (l_new[i], u_new[i])
+      }
+      raise InvalidData("l[\{i}] = \{l_msg} > u[\{i}] = \{u_msg}")
+    }
+  }
+}
+
+///|
 fn Solver::update_bounds(
   self : Solver,
   l : FixedArray[Double]?,
@@ -161,7 +191,7 @@ fn Solver::update_bounds(
       }
     }
   }
-  validate_bounds(l_new, u_new)
+  self.validate_updated_bounds(l_new, u_new, l, u)
   self.l = l_new
   self.u = u_new
   if !self.settings.rho_is_vec {

@@ -54,6 +54,7 @@ fn render_report(
     "problem     \{problem.name} (\{plural(problem.var_names.length(), "variable")}, \{plural(problem.con_names.length(), "constraint")})\n",
   )
   out.write_string("status      \{info.status.message()}\n")
+  // Keep numeric codes aligned with internal `polish_*` constants in `settings.mbt`.
   let polish = match info.status_polish {
     1 => "polished"
     -1 => "polishing rejected"

@@ -167,15 +167,33 @@ test "errors name the line" {
 }
 
 ///|
-test "CRLF errors use physical line numbers" {
-  let text = "NAME X\r\n\r\n* comment\r\nROWS\r\n N obj\r\nCOLUMNS\r\n\t\r\n\ta missing one\r\nENDATA\r\n"
+fn assert_parse_error(
+  text : String,
+  expected : @qps.QpsError,
+) -> Unit raise Error {
   let error : @qps.QpsError? = try {
     ignore(@qps.parse(text))
     None
   } catch {
     err => Some(err)
   }
-  assert_eq(error, Some(Syntax(line=8, message="\"one\" is not a number")))
+  assert_eq(error, Some(expected))
+}
+
+///|
+fn assert_parse_errors(
+  inputs : Array[(String, @qps.QpsError)],
+) -> Unit raise Error {
+  for input in inputs {
+    let (text, expected) = input
+    assert_parse_error(text, expected)
+  }
+}
+
+///|
+test "CRLF errors use physical line numbers" {
+  let text = "NAME X\r\n\r\n* comment\r\nROWS\r\n N obj\r\nCOLUMNS\r\n\t\r\n\ta missing one\r\nENDATA\r\n"
+  assert_parse_error(text, Syntax(line=8, message="\"one\" is not a number"))
 }
 
 ///|
@@ -258,16 +276,7 @@ test "column markers and quadratic lookups keep error priority" {
       Syntax(line=2, message="QMATRIX lines have 3 fields"),
     ),
   ]
-  for input in inputs {
-    let (text, expected) = input
-    let error : @qps.QpsError? = try {
-      ignore(@qps.parse(text))
-      None
-    } catch {
-      err => Some(err)
-    }
-    assert_eq(error, Some(expected))
-  }
+  assert_parse_errors(inputs)
 }
 
 ///|
@@ -360,14 +369,5 @@ test "section, row, column, RHS, bound and quadratic errors" {
       UnknownName(line=6, name="missing"),
     ),
   ]
-  for input in inputs {
-    let (text, expected) = input
-    let error : @qps.QpsError? = try {
-      ignore(@qps.parse(text))
-      None
-    } catch {
-      err => Some(err)
-    }
-    assert_eq(error, Some(expected))
-  }
+  assert_parse_errors(inputs)
 }

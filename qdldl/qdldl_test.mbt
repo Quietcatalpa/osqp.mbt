@@ -59,6 +59,21 @@ test "non-square and lower-triangular inputs are rejected" {
 }
 
 ///|
+fn assert_refactor_error(
+  f : @qdldl.LdlFactorization,
+  a : @csc.CscMatrix,
+  expected : @qdldl.QdldlError,
+) -> Unit raise Error {
+  let err : @qdldl.QdldlError? = try {
+    f.refactor(a)
+    None
+  } catch {
+    e => Some(e)
+  }
+  assert_eq(err, Some(expected))
+}
+
+///|
 test "refactor reuses the symbolic analysis" {
   // KKT-like quasi-definite matrix [[2, 1], [1, -1]]
   let a = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 0, 1], [2.0, 1.0, -1.0])
@@ -75,14 +90,7 @@ test "refactor reuses the symbolic analysis" {
   f.solve_in_place(y)
   debug_inspect(y, content="<FixedArray: [1, 1]>")
   let c = @csc.CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [1.0, 1.0])
-  let r = try {
-    f.refactor(c)
-    "refactored"
-  } catch {
-    PatternChanged => "PatternChanged"
-    _ => "other"
-  }
-  inspect(r, content="PatternChanged")
+  assert_refactor_error(f, c, PatternChanged)
 }
 
 ///|
@@ -134,45 +142,17 @@ test "refactor detects all pattern changes and zero pivots" {
     2.0, 2.0, 1.0, 2.0,
   ])
   let f = @qdldl.LdlFactorization::new(a)
-  let diff_dim = try {
-    f.refactor(@csc.CscMatrix::diag(2, 1.0))
-    "ok"
-  } catch {
-    PatternChanged => "PatternChanged"
-    _ => "other"
-  }
-  inspect(diff_dim, content="PatternChanged")
+  assert_refactor_error(f, @csc.CscMatrix::diag(2, 1.0), PatternChanged)
   let b_p = @csc.CscMatrix::new(3, 3, [0, 1, 3, 4], [0, 0, 1, 2], [
     2.0, 1.0, 2.0, 2.0,
   ])
-  let diff_p = try {
-    f.refactor(b_p)
-    "ok"
-  } catch {
-    PatternChanged => "PatternChanged"
-    _ => "other"
-  }
-  inspect(diff_p, content="PatternChanged")
+  assert_refactor_error(f, b_p, PatternChanged)
   let b_i = @csc.CscMatrix::new(3, 3, [0, 1, 2, 4], [0, 1, 1, 2], [
     2.0, 2.0, 1.0, 2.0,
   ])
-  let diff_i = try {
-    f.refactor(b_i)
-    "ok"
-  } catch {
-    PatternChanged => "PatternChanged"
-    _ => "other"
-  }
-  inspect(diff_i, content="PatternChanged")
+  assert_refactor_error(f, b_i, PatternChanged)
   let b_zero = @csc.CscMatrix::new(3, 3, [0, 1, 2, 4], [0, 1, 0, 2], [
     0.0, 2.0, 1.0, 2.0,
   ])
-  let zero_piv = try {
-    f.refactor(b_zero)
-    "ok"
-  } catch {
-    ZeroPivot => "ZeroPivot"
-    _ => "other"
-  }
-  inspect(zero_piv, content="ZeroPivot")
+  assert_refactor_error(f, b_zero, ZeroPivot)
 }

@@ -268,6 +268,22 @@ test "setup rejects two zero stopping tolerances" {
 
 ///|
 // OSQP Python 1.1.3 setup accepted NaN for this field.
+test "setup rejects NaN rho" {
+  assert_invalid_setting("rho must be positive", s => {
+    s.rho = @double.not_a_number
+  })
+}
+
+///|
+// OSQP Python 1.1.3 setup accepted NaN for this field.
+test "setup rejects NaN alpha" {
+  assert_invalid_setting("alpha must be in (0, 2)", s => {
+    s.alpha = @double.not_a_number
+  })
+}
+
+///|
+// OSQP Python 1.1.3 setup accepted NaN for this field.
 test "setup rejects NaN adaptive_rho_tolerance" {
   assert_invalid_setting("adaptive_rho_tolerance must be >= 1", s => {
     s.adaptive_rho_tolerance = @double.not_a_number
@@ -294,10 +310,19 @@ test "setup rejects NaN eps_rel" {
 test "setup permits either stopping tolerance to be zero" {
   let settings = @osqp.Settings::new()
   settings.eps_abs = 0.0
-  validation_solver(settings~).solve()
+  // Use a nonzero solution so relative tolerances stay strictly positive.
+  let s1 = validation_solver(q=[-1.0, -1.0], settings~)
+  s1.solve()
+  assert_eq(s1.info.status, @osqp.Solved)
+  assert_true((s1.solution.x[0] - 0.5).abs() < 5.0e-3)
+  assert_true((s1.solution.x[1] - 0.5).abs() < 5.0e-3)
   settings.eps_abs = 1.0e-3
   settings.eps_rel = 0.0
-  validation_solver(settings~).solve()
+  let s2 = validation_solver(q=[-1.0, -1.0], settings~)
+  s2.solve()
+  assert_eq(s2.info.status, @osqp.Solved)
+  assert_true((s2.solution.x[0] - 0.5).abs() < 5.0e-3)
+  assert_true((s2.solution.x[1] - 0.5).abs() < 5.0e-3)
 }
 
 ///|
@@ -404,6 +429,39 @@ test "vector update rejects bounds reversed by clamping" {
     @osqp.InvalidData("l[0] = \{bound} > u[0] = \{@osqp.infty}"),
     () => solver.update_data_vec(l=[bound], u=[bound]),
   )
+}
+
+///|
+test "vector update reports original bounds when row scaling is not unity" {
+  let settings = @osqp.Settings::new()
+  settings.scaling = 1
+  // Ruiz pass 1 gives row scaling e[0] = 1 / sqrt(16) = 0.25 != 1.0.
+  let solver = validation_solver(
+    p=@csc.CscMatrix::diag(1, 1.0),
+    a=@csc.CscMatrix::diag(1, 16.0),
+    q=[0.0],
+    l=[0.0],
+    u=[1.0],
+    settings~,
+  )
+  solver.solve()
+  assert_eq(solver.info.status, @osqp.Solved)
+  assert_rejected(@osqp.InvalidData("l[0] = \{2.0} > u[0] = \{1.0}"), () => {
+    solver.update_data_vec(l=[2.0])
+  })
+  assert_eq(solver.info.status, @osqp.Solved)
+  assert_rejected(@osqp.InvalidData("l[0] = \{0.0} > u[0] = \{-1.0}"), () => {
+    solver.update_data_vec(u=[-1.0])
+  })
+  assert_eq(solver.info.status, @osqp.Solved)
+  assert_rejected(@osqp.InvalidData("l[0] = \{2.0} > u[0] = \{1.0}"), () => {
+    solver.update_data_vec(l=[2.0], u=[1.0])
+  })
+  assert_eq(solver.info.status, @osqp.Solved)
+  solver.update_data_vec(l=[0.5], u=[0.5])
+  solver.solve()
+  assert_eq(solver.info.status, @osqp.Solved)
+  assert_true((solver.solution.x[0] - 0.03125).abs() < 1.0e-3)
 }
 
 ///|

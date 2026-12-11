@@ -1,17 +1,22 @@
 ///|
+fn new_docs_inputs() -> (
+  @csc.CscMatrix,
+  FixedArray[Double],
+  @csc.CscMatrix,
+  FixedArray[Double],
+  FixedArray[Double],
+) raise Error {
+  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+  (p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+}
+
+///|
 fn new_docs_solver(
   settings~ : @osqp.Settings = @osqp.Settings::new(),
 ) -> @osqp.Solver raise Error {
-  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
-  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
-  @osqp.Solver::setup(
-    p,
-    [1.0, 1.0],
-    a,
-    [1.0, 0.0, 0.0],
-    [1.0, 0.7, 0.7],
-    settings~,
-  )
+  let (p, q, a, l, u) = new_docs_inputs()
+  @osqp.Solver::setup(p, q, a, l, u, settings~)
 }
 
 ///|
@@ -110,39 +115,11 @@ test "iteration history preserves the ADMM checkpoint and polished result" {
 test "invalid data and settings are rejected" {
   let p = @csc.CscMatrix::from_dense([[1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])
-  let reversed_bounds_rejected = try {
-    ignore(@osqp.Solver::setup(p, [1.0, 1.0], a, [2.0], [1.0]))
-    false
-  } catch {
-    @osqp.InvalidData(_) => true
-    _ => false
-  }
-  assert_true(reversed_bounds_rejected, msg="expected InvalidData for l > u")
-  let lower = @csc.CscMatrix::from_dense([[1.0, 0.0], [1.0, 1.0]])
-  let lower_triangle_rejected = try {
-    ignore(@osqp.Solver::setup(lower, [1.0, 1.0], a, [0.0], [1.0]))
-    false
-  } catch {
-    @osqp.InvalidData(_) => true
-    _ => false
-  }
-  assert_true(
-    lower_triangle_rejected,
-    msg="expected InvalidData for a lower-triangular entry in P",
-  )
   let s = @osqp.Settings::new()
   s.alpha = 2.5
-  let invalid_alpha_rejected = try {
-    ignore(@osqp.Solver::setup(p, [1.0, 1.0], a, [0.0], [1.0], settings=s))
-    false
-  } catch {
-    @osqp.InvalidSettings(_) => true
-    _ => false
-  }
-  assert_true(
-    invalid_alpha_rejected,
-    msg="expected InvalidSettings for alpha above 2",
-  )
+  assert_rejected(@osqp.InvalidSettings("alpha must be in (0, 2)"), () => {
+    @osqp.Solver::setup(p, [1.0, 1.0], a, [0.0], [1.0], settings=s)
+  })
 }
 
 ///|
@@ -150,17 +127,9 @@ test "invalid data and settings are rejected" {
 test "a non-convex objective is detected at setup" {
   let p = @csc.CscMatrix::from_dense([[-1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])
-  let rejected = try {
-    ignore(@osqp.Solver::setup(p, [0.0, 0.0], a, [0.0], [1.0]))
-    false
-  } catch {
-    @osqp.NonConvexProblem => true
-    _ => false
-  }
-  assert_true(
-    rejected,
-    msg="expected NonConvexProblem for a non-convex objective",
-  )
+  assert_rejected(@osqp.NonConvexProblem, () => {
+    @osqp.Solver::setup(p, [0.0, 0.0], a, [0.0], [1.0])
+  })
 }
 
 ///|
@@ -182,23 +151,37 @@ test "matrix updates validate both matrices before modifying the solver" {
   let control = new_docs_solver()
   solver.solve()
   control.solve()
-  let invalid_updates : Array[() -> Unit raise @osqp.OsqpError] = [
-    () => solver.update_data_mat(px=[3.0]),
-    () => solver.update_data_mat(ax_idx=[0]),
-    () => solver.update_data_mat(px=[3.0], px_idx=[0, 1]),
-    () => solver.update_data_mat(px=[3.0], px_idx=[-1]),
-    () => solver.update_data_mat(px=[3.0, 3.0, 3.0, 3.0], px_idx=[0, 0, 0, 0]),
-    () => solver.update_data_mat(px=[3.0], px_idx=[0], ax=[1.1], ax_idx=[4]),
+  let invalid_updates : Array[
+    (@osqp.OsqpError, () -> Unit raise @osqp.OsqpError),
+  ] = [
+    (
+      @osqp.InvalidData("partial P update needs indices (got 1 of 3 values)"),
+      () => solver.update_data_mat(px=[3.0]),
+    ),
+    (
+      @osqp.InvalidData("A indices require new values"),
+      () => solver.update_data_mat(ax_idx=[0]),
+    ),
+    (
+      @osqp.InvalidData("P values and indices must have the same length"),
+      () => solver.update_data_mat(px=[3.0], px_idx=[0, 1]),
+    ),
+    (
+      @osqp.InvalidData("P index -1 is outside 0..<3"),
+      () => solver.update_data_mat(px=[3.0], px_idx=[-1]),
+    ),
+    (
+      @osqp.InvalidData("P has 3 stored entries, got 4 indices"),
+      () => solver.update_data_mat(px=[3.0, 3.0, 3.0, 3.0], px_idx=[0, 0, 0, 0]),
+    ),
+    (
+      @osqp.InvalidData("A index 4 is outside 0..<4"),
+      () => solver.update_data_mat(px=[3.0], px_idx=[0], ax=[1.1], ax_idx=[4]),
+    ),
   ]
-  for update in invalid_updates {
-    let rejected = try {
-      update()
-      false
-    } catch {
-      @osqp.InvalidData(_) => true
-      _ => false
-    }
-    assert_true(rejected)
+  for item in invalid_updates {
+    let (expected, update) = item
+    assert_rejected(expected, update)
     assert_eq(solver.info.status, control.info.status)
   }
   solver.solve()
@@ -239,23 +222,11 @@ test "a failed matrix refactorisation requires a correction before solving" {
   settings.scaling = 0
   let solver = @osqp.Solver::setup(p, [-2.0], a, [-1.0], [1.0], settings~)
   for value in [-1.0, -settings.sigma] {
-    let failed_update = try {
+    assert_rejected(@osqp.NonConvexProblem, () => {
       solver.update_data_mat(px=[value], px_idx=[0])
-      false
-    } catch {
-      @osqp.NonConvexProblem => true
-      _ => false
-    }
-    assert_true(failed_update)
+    })
     solver.update_data_vec(q=[-2.0])
-    let failed_solve = try {
-      solver.solve()
-      false
-    } catch {
-      @osqp.NonConvexProblem => true
-      _ => false
-    }
-    assert_true(failed_solve)
+    assert_rejected(@osqp.NonConvexProblem, () => solver.solve())
   }
   solver.update_data_mat(px=[2.0], px_idx=[0])
   solver.solve()
@@ -283,130 +254,55 @@ test "Status::message covers every variant" {
 }
 
 ///|
-test "all invalid settings ranges and NaNs are rejected at setup" {
-  let mutators : Array[(@osqp.Settings) -> Unit] = [
-    s => s.scaling = -1,
-    s => s.rho = 0.0,
-    s => s.rho = @double.not_a_number,
-    s => s.sigma = 0.0,
-    s => s.alpha = 0.0,
-    s => s.alpha = 2.0,
-    s => s.alpha = @double.not_a_number,
-    s => s.adaptive_rho_interval = -1,
-    s => s.adaptive_rho_fraction = 0.0,
-    s => s.adaptive_rho_tolerance = 0.5,
-    s => s.max_iter = 0,
-    s => s.eps_abs = -1.0,
-    s => s.eps_rel = -1.0,
-    s => {
-      s.eps_abs = 0.0
-      s.eps_rel = 0.0
-    },
-    s => s.eps_prim_inf = 0.0,
-    s => s.eps_dual_inf = 0.0,
-    s => s.check_termination = -1,
-    s => s.delta = 0.0,
-    s => s.polish_refine_iter = -1,
+test "setup rejects remaining NaN settings without mutating inputs" {
+  let mutators : Array[(String, (@osqp.Settings) -> Unit)] = [
+    ("sigma must be positive", s => s.sigma = @double.not_a_number),
+    (
+      "adaptive_rho_fraction must be positive",
+      s => s.adaptive_rho_fraction = @double.not_a_number,
+    ),
+    (
+      "eps_prim_inf must be positive",
+      s => s.eps_prim_inf = @double.not_a_number,
+    ),
+    (
+      "eps_dual_inf must be positive",
+      s => s.eps_dual_inf = @double.not_a_number,
+    ),
+    ("delta must be positive", s => s.delta = @double.not_a_number),
   ]
-  for mutate in mutators {
+  let (p, q, a, l, u) = new_docs_inputs()
+  for item in mutators {
+    let (message, mutate) = item
     let settings = @osqp.Settings::new()
     mutate(settings)
-    let rejected = try {
-      ignore(new_docs_solver(settings~))
-      false
-    } catch {
-      @osqp.InvalidSettings(_) => true
-      _ => false
-    }
-    assert_true(rejected)
+    assert_rejected(@osqp.InvalidSettings(message), () => {
+      @osqp.Solver::setup(p, q, a, l, u, settings~)
+    })
   }
+  let solver = @osqp.Solver::setup(p, q, a, l, u)
+  let control = new_docs_solver()
+  solver.solve()
+  control.solve()
+  check_matching_solutions(solver, control)
 }
 
 ///|
-test "setup rejects invalid dimensions, unsorted P, NaN bounds and zero pivot" {
-  let p2 = @csc.CscMatrix::diag(2, 1.0)
-  let a12 = @csc.CscMatrix::from_dense([[1.0, 1.0]])
-  let calls : Array[() -> @osqp.Solver raise @osqp.OsqpError] = [
-    () => {
+test "setup rejects zero pivot and negative KKT inertia" {
+  let s = @osqp.Settings::new()
+  s.scaling = 0
+  for diag in [-s.sigma, -1.0] {
+    assert_rejected(@osqp.NonConvexProblem, () => {
       @osqp.Solver::setup(
-        @csc.CscMatrix::zeros(0, 0),
-        [],
-        @csc.CscMatrix::zeros(0, 0),
-        [],
-        [],
-      )
-    },
-    () => {
-      @osqp.Solver::setup(
-        @csc.CscMatrix::diag(1, 1.0),
-        [0.0],
-        @csc.CscMatrix::unchecked(-1, 1, [0, 0], [], []),
-        [],
-        [],
-      )
-    },
-    () => {
-      @osqp.Solver::setup(
-        @csc.CscMatrix::zeros(2, 1),
-        [0.0],
-        @csc.CscMatrix::zeros(1, 1),
-        [0.0],
-        [1.0],
-      )
-    },
-    () => @osqp.Solver::setup(p2, [1.0], a12, [0.0], [1.0]),
-    () => {
-      @osqp.Solver::setup(p2, [1.0, 1.0], @csc.CscMatrix::zeros(1, 1), [0.0], [
-        1.0,
-      ])
-    },
-    () => @osqp.Solver::setup(p2, [1.0, 1.0], a12, [0.0, 0.0], [1.0]),
-    () => @osqp.Solver::setup(p2, [1.0, 1.0], a12, [0.0], [1.0, 1.0]),
-    () => {
-      let unsorted = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 1, 0], [
-        1.0, 0.0, 1.0,
-      ]) catch {
-        _ => abort("unreachable")
-      }
-      @osqp.Solver::setup(unsorted, [1.0, 1.0], a12, [0.0], [1.0])
-    },
-    () => {
-      @osqp.Solver::setup(p2, [1.0, 1.0], a12, [@double.not_a_number], [1.0])
-    },
-    () => {
-      @osqp.Solver::setup(p2, [1.0, 1.0], a12, [0.0], [@double.not_a_number])
-    },
-  ]
-  for call in calls {
-    let rejected = try {
-      ignore(call())
-      false
-    } catch {
-      @osqp.InvalidData(_) => true
-      _ => false
-    }
-    assert_true(rejected)
-  }
-
-  let zero_pivot = try {
-    let s = @osqp.Settings::new()
-    s.scaling = 0
-    ignore(
-      @osqp.Solver::setup(
-        @csc.CscMatrix::diag(1, -s.sigma),
+        @csc.CscMatrix::diag(1, diag),
         [0.0],
         @csc.CscMatrix::diag(1, 1.0),
         [0.0],
         [1.0],
         settings=s,
-      ),
-    )
-    false
-  } catch {
-    @osqp.NonConvexProblem => true
-    _ => false
+      )
+    })
   }
-  assert_true(zero_pivot)
 }
 
 ///|
@@ -415,21 +311,10 @@ test "warm_start validates lengths atomically and handles y-only and unscaled ca
   settings.warm_starting = false
   let solver = new_docs_solver(settings~)
   let control = new_docs_solver(settings~)
-  let bad_calls : Array[() -> Unit raise @osqp.OsqpError] = [
-    () => solver.warm_start(x=[1.0]),
-    () => solver.warm_start(x=[0.3, 0.7], y=[0.0]),
-  ]
-  for call in bad_calls {
-    let rejected = try {
-      call()
-      false
-    } catch {
-      @osqp.InvalidData(_) => true
-      _ => false
-    }
-    assert_true(rejected)
-    assert_false(solver.settings.warm_starting)
-  }
+  assert_rejected(@osqp.InvalidData("x has 1 entries, expected 2"), () => {
+    solver.warm_start(x=[1.0])
+  })
+  assert_false(solver.settings.warm_starting)
   solver.solve()
   control.solve()
   check_matching_solutions(solver, control)
@@ -448,31 +333,7 @@ test "warm_start validates lengths atomically and handles y-only and unscaled ca
 }
 
 ///|
-test "update_data_vec validates inputs, handles constraint type changes and scalar rho" {
-  let solver = new_docs_solver()
-  solver.solve()
-  let bad_vecs : Array[() -> Unit raise @osqp.OsqpError] = [
-    () => solver.update_data_vec(q=[1.0]),
-    () => solver.update_data_vec(l=[0.0]),
-    () => solver.update_data_vec(u=[1.0]),
-    () => solver.update_data_vec(l=[@double.not_a_number, 0.0, 0.0]),
-    () => solver.update_data_vec(u=[1.0, @double.not_a_number, 1.0]),
-    () => solver.update_data_vec(l=[2.0, 0.0, 0.0]),
-    () => solver.update_data_vec(u=[0.5, 0.7, 0.7]),
-    () => solver.update_data_mat(px=[1.0, 2.0, 3.0, 4.0]),
-  ]
-  for call in bad_vecs {
-    let rejected = try {
-      call()
-      false
-    } catch {
-      @osqp.InvalidData(_) => true
-      _ => false
-    }
-    assert_true(rejected)
-    assert_eq(solver.info.status, @osqp.Solved)
-  }
-
+test "update_data_vec handles constraint type transitions and scalar rho" {
   // Transition a constraint across inequality -> equality -> free -> inequality.
   let p = @csc.CscMatrix::diag(1, 2.0)
   let a = @csc.CscMatrix::diag(1, 1.0)
@@ -504,15 +365,10 @@ test "update_data_vec validates inputs, handles constraint type changes and scal
 ///|
 test "update_rho validates, clamps, supports scalar rho and recovers from NonConvexProblem" {
   let solver = new_docs_solver()
-  for bad_rho in [0.0, -1.0, @double.not_a_number] {
-    let rejected = try {
+  for bad_rho in [-1.0, @double.not_a_number] {
+    assert_rejected(@osqp.InvalidSettings("rho must be positive"), () => {
       solver.update_rho(bad_rho)
-      false
-    } catch {
-      @osqp.InvalidSettings(_) => true
-      _ => false
-    }
-    assert_true(rejected)
+    })
   }
   solver.update_rho(1.0e-9)
   assert_eq(solver.settings.rho, 1.0e-6)
@@ -547,22 +403,8 @@ test "update_rho validates, clamps, supports scalar rho and recovers from NonCon
     [1.0, 1.0],
     settings=s,
   )
-  let rho_failed = try {
-    kkt_recover.update_rho(0.1)
-    false
-  } catch {
-    @osqp.NonConvexProblem => true
-    _ => false
-  }
-  assert_true(rho_failed)
-  let solve_blocked = try {
-    kkt_recover.solve()
-    false
-  } catch {
-    @osqp.NonConvexProblem => true
-    _ => false
-  }
-  assert_true(solve_blocked)
+  assert_rejected(@osqp.NonConvexProblem, () => kkt_recover.update_rho(0.1))
+  assert_rejected(@osqp.NonConvexProblem, () => kkt_recover.solve())
   kkt_recover.update_rho(5.0)
   kkt_recover.solve()
   assert_eq(kkt_recover.info.status, @osqp.Solved)
