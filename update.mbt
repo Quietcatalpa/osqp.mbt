@@ -2,12 +2,32 @@
 // osqp_warm_start, osqp_update_data_vec, osqp_update_data_mat; Apache-2.0).
 
 ///|
-/// Copies supplied starting iterates in the original problem units.
-/// `x` must have `n` entries and `y` must have `m` entries. After both
-/// length checks pass, the solver scales the supplied iterates if scaling
-/// is enabled and recomputes its internal `z = A x` when `x` was supplied.
+/// Copies supplied starting iterates (`x` and/or `y`) in the original problem
+/// units and enables `settings.warm_starting`.
 ///
-/// Both lengths are checked before enabling warm starting or changing iterates.
+/// Parameters:
+/// - `x`: optional primal starting point of length `n`.
+/// - `y`: optional dual starting point of length `m`.
+///
+/// Both lengths are checked before enabling warm starting or mutating iterates.
+/// If scaling is active, supplied iterates are scaled internally and `z = A x`
+/// is recomputed when `x` is given.
+///
+/// Errors:
+/// - `OsqpError::InvalidData` if `x` does not have `n` entries or `y` does not
+///   have `m` entries.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::diag(1, 2.0)
+///   let a = @csc.CscMatrix::diag(1, 1.0)
+///   let s = @osqp.Solver::setup(p, [-2.0], a, [0.0], [2.0])
+///   s.warm_start(x=[1.0], y=[0.0])
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+/// }
+/// ```
 pub fn Solver::warm_start(
   self : Solver,
   x? : FixedArray[Double],
@@ -53,16 +73,35 @@ fn Solver::reset_info(self : Solver) -> Unit {
 }
 
 ///|
-/// Copies supplied vectors in the original problem units. `q` must have
-/// `n` entries and each supplied bound must have `m` entries. Omitted
-/// vectors keep their values. Use IEEE infinities or `-infty` / `infty`
-/// for missing lower or upper bounds.
+/// Replaces linear cost and/or constraint bounds in the original problem units.
 ///
-/// The solver validates lengths and rejects NaN bounds before installation.
-/// It checks the order of the bounds after clamping and scaling.
-/// A change of constraint type triggers a KKT refactorisation when
-/// per-constraint rho is enabled. A refactorisation failure leaves the new
-/// bounds and rho data in place and the KKT factors invalid.
+/// Parameters:
+/// - `q`: optional linear cost vector of length `n`.
+/// - `l`, `u`: optional lower and upper bound vectors of length `m`. Omitted
+///   vectors keep their current values. Use `-@osqp.infty` / `@osqp.infty` (or
+///   IEEE infinities) for missing bounds.
+///
+/// Lengths and non-`NaN` bounds (with `l[i] <= u[i]` after clamping and
+/// scaling) are validated before mutating solver data or status. A change of
+/// constraint type triggers KKT refactorisation when `rho_is_vec` is enabled.
+///
+/// Errors:
+/// - `OsqpError::InvalidData` on vector length mismatch, `NaN` bounds, or
+///   reversed bounds.
+/// - `OsqpError::NonConvexProblem` if KKT refactorisation fails, leaving the
+///   new bounds and invalid KKT factors in place.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::diag(1, 2.0)
+///   let a = @csc.CscMatrix::diag(1, 1.0)
+///   let s = @osqp.Solver::setup(p, [-2.0], a, [0.0], [2.0])
+///   s.update_data_vec(q=[-4.0], u=[1.5])
+///   s.solve()
+///   assert_true((s.solution.x[0] - 1.5).abs() < 1.0e-3)
+/// }
+/// ```
 pub fn Solver::update_data_vec(
   self : Solver,
   q? : FixedArray[Double],
@@ -182,19 +221,38 @@ fn validate_matrix_update(
 }
 
 ///|
-/// Updates P (upper triangle) and/or A in original units, with a fixed pattern.
-/// `px_idx` and `ax_idx` select zero-based positions in the CSC value arrays.
-/// Each supplied index array needs a corresponding value array with one value
-/// per index and at most as many indices as stored entries.
-/// Omitting indices with a supplied value array requires a full replacement.
-/// Indexed writes use the order given, including repeated positions.
+/// Updates stored values of `P` (upper triangle) and/or `A` in original units
+/// without changing the sparsity pattern.
 ///
-/// Both matrices' lengths and indices are validated before any data changes.
-/// The solver copies the values into its own matrices, rescales the problem
-/// if enabled, then refactorises the KKT matrix and resets the solve status
-/// and rho update count. A refactorisation failure raises `NonConvexProblem`
-/// with the new values and invalid KKT factors in place. Correct the values
-/// with a successful update before solving again.
+/// Parameters:
+/// - `px`, `ax`: new values for `P` and/or `A`.
+/// - `px_idx`, `ax_idx`: optional zero-based indices into the CSC value arrays
+///   of `P` and `A`. When supplied, the corresponding value array must have the
+///   same length; when omitted with a value array, all stored entries of that
+///   matrix must be supplied. Indexed writes occur in the given order.
+///
+/// Both matrices' lengths and indices are validated before any data changes,
+/// then the solver rescales if enabled, refactorises the KKT matrix, and resets
+/// `info.status` and `info.rho_updates`.
+///
+/// Errors:
+/// - `OsqpError::InvalidData` for mismatched lengths, missing values for
+///   supplied indices, or out-of-range indices.
+/// - `OsqpError::NonConvexProblem` if KKT refactorisation fails, leaving the
+///   new values and invalid KKT factors in place until corrected.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+///   let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+///   let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+///   s.update_data_mat(px=[1.35], px_idx=[1])
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+///   assert_eq(s.info.iter, 50)
+/// }
+/// ```
 pub fn Solver::update_data_mat(
   self : Solver,
   px? : FixedArray[Double],

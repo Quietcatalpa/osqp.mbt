@@ -24,8 +24,11 @@ pub(all) suberror QpsError {
 ///|
 /// A QP read from a QPS file.
 pub struct QpsProblem {
+  /// Problem name from the `NAME` header (empty if omitted).
   name : String
+  /// Variable names in order of first appearance in `COLUMNS`.
   var_names : Array[String]
+  /// Inequality/equality constraint row names in `ROWS` order (excluding `N` rows).
   con_names : Array[String]
   /// Upper triangle of Q (canonical CSC).
   p : @csc.CscMatrix
@@ -37,19 +40,37 @@ pub struct QpsProblem {
   a : @csc.CscMatrix
   /// Row bounds.
   cl : FixedArray[Double]
+  /// Row upper bounds.
   cu : FixedArray[Double]
   /// Variable bounds.
   lb : FixedArray[Double]
+  /// Variable upper bounds.
   ub : FixedArray[Double]
 }
 
 ///|
-/// The problem in OSQP form `l <= [A; I] x <= u`: constraint rows first, then
-/// one row per variable carrying its bounds (infinite where unbounded).
-/// Returns `(P, q, A, l, u)`, sharing `self.p` and `self.q`. The objective
-/// constant is available separately in `self.c0`.
-/// Propagates `CscError::LengthMismatch` from `CscMatrix::vstack` if the
-/// constraint matrix column count differs from the number of variables.
+/// Converts the parsed QPS problem to OSQP form `l <= [A; I] x <= u`.
+///
+/// Returns `(P, q, A, l, u)` with constraint rows first followed by one
+/// identity row per variable carrying its bounds (using +/- infinity where
+/// unbounded), sharing `self.p` and `self.q`. The objective constant is
+/// available separately in `self.c0`.
+///
+/// Errors:
+/// - Propagates `@csc.CscError::LengthMismatch` from `CscMatrix::vstack` if
+///   `self.a` column count differs from `self.var_names.length()`.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let text = "NAME TOY\nROWS\n N obj\n G c1\nCOLUMNS\n x obj 1.0 c1 1.0\nRHS\n rhs c1 2.0\nQUADOBJ\n x x 2.0\nENDATA"
+///   let prob = @qps.parse(text)
+///   let (p, q, a, l, _u) = prob.to_osqp()
+///   inspect("\{p.n}x\{a.m}", content="1x2")
+///   inspect(q[0], content="1")
+///   inspect(l[0], content="2")
+/// }
+/// ```
 pub fn QpsProblem::to_osqp(
   self : QpsProblem,
 ) -> (

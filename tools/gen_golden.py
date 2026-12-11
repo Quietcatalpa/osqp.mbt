@@ -687,12 +687,15 @@ let returns_bps : FixedArray[FixedArray[Int32]] = [
 ]
 
 ///|
+/// Initial portfolio weights across the four sample assets.
 pub let current_weights : FixedArray[Double] = {mbt_floats(current)}
 
 ///|
+/// Target benchmark weights across the four sample assets.
 pub let benchmark_weights : FixedArray[Double] = {mbt_floats(benchmark)}
 
 ///|
+/// Default two-way turnover limit `sum(|w_i - w0_i|) <= 0.3` for the sample.
 pub let turnover_limit : Double = {mbt_float(limit)}
 """)
     write_mbt("golden_tracking_gen_test.mbt", f"""

@@ -182,6 +182,9 @@ pub fn factor(
 
 ///|
 /// Solves `(L + I) x = b` in place (QDLDL `QDLDL_Lsolve`).
+///
+/// For `n >= 0`, supply `n + 1` pointers in `lp`, `lp[n]` indices/values in
+/// `li` and `lx`, and `n` entries in `x` (overwritten with the solution).
 pub fn lsolve(
   n : Int32,
   lp : FixedArray[Int32],
@@ -199,6 +202,9 @@ pub fn lsolve(
 
 ///|
 /// Solves `(L + I)' x = b` in place (QDLDL `QDLDL_Ltsolve`).
+///
+/// For `n >= 0`, supply `n + 1` pointers in `lp`, `lp[n]` indices/values in
+/// `li` and `lx`, and `n` entries in `x` (overwritten with the solution).
 pub fn ltsolve(
   n : Int32,
   lp : FixedArray[Int32],
@@ -216,7 +222,10 @@ pub fn ltsolve(
 }
 
 ///|
-/// Solves `A x = b` in place from the factors of `A` (QDLDL `QDLDL_solve`).
+/// Solves `A x = b` in place from the factors `(L, dinv)` of `A` (QDLDL `QDLDL_solve`).
+///
+/// Supply `n >= 0`, `lp` (`n + 1`), `li`/`lx` (`lp[n]`), `dinv` (`n`), and
+/// `x` (`n`, holding `b` on entry and overwritten with the solution).
 pub fn solve(
   n : Int32,
   lp : FixedArray[Int32],
@@ -250,17 +259,25 @@ pub(all) suberror QdldlError {
 }
 
 ///|
-/// The factors of a symmetric matrix `A = (L + I) D (L + I)'`, together with
-/// the symbolic analysis and workspace needed to refactor a matrix with the
-/// same pattern but new values (as OSQP does when rho changes).
+/// Factors and workspace for a symmetric matrix `A = (L + I) D (L + I)'`,
+/// supporting fast `refactor` on new values with the same sparsity pattern
+/// (as OSQP does when `rho` or matrix entries change).
 pub struct LdlFactorization {
+  /// Matrix dimension `n` of the `n x n` factored system.
   n : Int32
+  /// Elimination tree parent array of length `n` (`unknown` for roots).
   etree : FixedArray[Int32]
+  /// Number of subdiagonal nonzeros in each column of `L` (length `n`).
   lnz : FixedArray[Int32]
+  /// Column pointers of `L` (length `n + 1`).
   lp : FixedArray[Int32]
+  /// Row indices of `L` (length `nnz_l()`).
   li : FixedArray[Int32]
+  /// Subdiagonal values of `L` (length `nnz_l()`).
   lx : FixedArray[Double]
+  /// Diagonal pivots `D` (length `n`).
   d : FixedArray[Double]
+  /// Element-wise reciprocals `1.0 / D[i]` (length `n`).
   dinv : FixedArray[Double]
   priv ap : FixedArray[Int32]
   priv ai : FixedArray[Int32]
@@ -271,7 +288,30 @@ pub struct LdlFactorization {
 }
 
 ///|
-/// Analyses and factorises the upper triangle `a` of a symmetric matrix.
+/// Performs symbolic analysis and numeric LDL' factorisation of the upper
+/// triangle `a` of a symmetric matrix.
+///
+/// Parameters:
+/// - `a`: square `n x n` CSC matrix containing only the upper triangle, with
+///   every diagonal entry stored (explicit zeros allowed).
+///
+/// Errors:
+/// - `QdldlError::NotSquare` if `a.m != a.n`.
+/// - `QdldlError::NotUpperTriangular` if a column is empty or an entry lies
+///   strictly below the diagonal.
+/// - `QdldlError::TooManyNonzeros` if the nonzero count of `L` overflows `Int32`.
+/// - `QdldlError::ZeroPivot` if a zero pivot is encountered.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let a = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 0, 1], [2.0, 1.0, -1.0])
+///   let f = @qdldl.LdlFactorization::new(a)
+///   let b : FixedArray[Double] = [3.0, 0.0]
+///   f.solve_in_place(b)
+///   debug_inspect(b, content="<FixedArray: [1, 1]>")
+/// }
+/// ```
 pub fn LdlFactorization::new(
   a : @csc.CscMatrix,
 ) -> LdlFactorization raise QdldlError {
@@ -310,7 +350,16 @@ pub fn LdlFactorization::new(
 }
 
 ///|
-/// Recomputes the numeric factors for new values on the same pattern.
+/// Recomputes the numeric LDL' factors for new values on the same sparsity
+/// pattern as the initial factorisation.
+///
+/// Parameters:
+/// - `a`: upper-triangular CSC matrix with identical dimensions, column
+///   pointers `p`, and row indices `i`.
+///
+/// Errors:
+/// - `QdldlError::PatternChanged` if dimensions, `p`, or `i` differ.
+/// - `QdldlError::ZeroPivot` if a zero pivot is encountered.
 pub fn LdlFactorization::refactor(
   self : LdlFactorization,
   a : @csc.CscMatrix,
@@ -376,7 +425,10 @@ pub fn LdlFactorization::nnz_l(self : LdlFactorization) -> Int32 {
 }
 
 ///|
-/// Overwrites `x` (holding `b`) with the solution of `A x = b`.
+/// Overwrites `x` (holding right-hand side `b`, length `n`) in place with the
+/// solution to `A x = b`.
+///
+/// `x` must have at least `self.n` entries.
 pub fn LdlFactorization::solve_in_place(
   self : LdlFactorization,
   x : FixedArray[Double],

@@ -13,9 +13,13 @@
 ///|
 /// Residuals and gap from one termination checkpoint or a polished result.
 pub struct IterationInfo {
+  /// ADMM iteration number when this checkpoint was recorded.
   iter : Int32
+  /// Primal residual norm at this checkpoint.
   prim_res : Double
+  /// Dual residual norm at this checkpoint.
   dual_res : Double
+  /// Duality gap at this checkpoint.
   duality_gap : Double
   /// Base ADMM penalty rho in effect when this entry was recorded.
   rho : Double
@@ -26,16 +30,27 @@ pub struct IterationInfo {
 ///|
 /// Solver statistics after `solve` (OSQP `OSQPInfo`).
 pub struct Info {
+  /// Solve outcome (`Unsolved` before `solve()` or after data updates).
   mut status : Status
+  /// Number of ADMM iterations performed.
   mut iter : Int32
+  /// Primal objective value `1/2 x'Px + q'x`.
   mut obj_val : Double
+  /// Dual objective value.
   mut dual_obj_val : Double
+  /// Duality gap `|obj_val - dual_obj_val|` (or signed gap as computed by OSQP).
   mut duality_gap : Double
+  /// Primal residual norm `||Ax - z||_inf`.
   mut prim_res : Double
+  /// Dual residual norm `||Px + q + A'y||_inf`.
   mut dual_res : Double
+  /// Number of adaptive `rho` updates performed during the solve.
   mut rho_updates : Int32
+  /// Latest estimated `rho`.
   mut rho_estimate : Double
+  /// Relative KKT error at termination.
   mut rel_kkt_error : Double
+  /// Primal-dual integral tracked across iterations.
   mut primdual_int : Double
   /// Polishing status and corresponding CLI labels.
   ///
@@ -80,12 +95,18 @@ priv struct Scaling {
 }
 
 ///|
-/// A set-up problem ready to be solved (OSQP `OSQPSolver` + workspace).
+/// A set-up quadratic program solver ready to solve and update in place
+/// (OSQP `OSQPSolver` + workspace).
 pub struct Solver {
+  /// Number of decision variables.
   n : Int32
+  /// Number of linear constraints.
   m : Int32
+  /// Active solver settings (copied at `setup`).
   settings : Settings
+  /// Latest solve status, iteration counts and residuals.
   info : Info
+  /// Primal-dual solution and infeasibility certificates (reused across solves).
   solution : Solution
   // problem data, scaled in place
   priv p : @csc.CscMatrix
@@ -430,21 +451,35 @@ fn set_rho_vec(
 ///|
 /// Sets up the problem `minimize 1/2 x'Px + q'x s.t. l <= Ax <= u`.
 ///
-/// Supply valid CSC matrices. For `n > 0` variables, `p` is the `n x n` upper
-/// triangle of symmetric P with strictly increasing row indices within each
-/// column. For `m` constraints, `a` is `m x n`, `q` has `n` entries, and
-/// `l` and `u` have `m` entries each with no NaNs and `l[i] <= u[i]`
-/// after clamping.
-///
-/// Use IEEE negative or positive infinity or the corresponding
-/// `-infty` / `infty` for missing bounds. Lower bounds are clamped at
-/// `-infty` and upper bounds at `infty`.
+/// Parameters:
+/// - `p`: `n x n` upper triangle of symmetric `P` in CSC form (`n > 0`) with
+///   strictly increasing row indices within each column.
+/// - `q`: linear cost vector of length `n`.
+/// - `a`: `m x n` constraint matrix in CSC form (`m >= 0`).
+/// - `l`, `u`: lower and upper bound vectors of length `m` with no `NaN`s and
+///   `l[i] <= u[i]` after clamping to `[-infty, infty]`. Use `-infty` /
+///   `infty` (or IEEE infinities) for missing bounds.
+/// - `settings`: optional solver configuration (`Settings::new()` by default).
 ///
 /// The solver copies both matrices (pattern and values), all three vectors,
 /// and `settings` before scaling or modifying its problem data.
-/// Raises `InvalidData` for inconsistent dimensions, P storage or bounds,
-/// `InvalidSettings` for settings outside their supported ranges, and
-/// `NonConvexProblem` if the main KKT factorisation fails.
+///
+/// Errors:
+/// - `OsqpError::InvalidData` for inconsistent dimensions, `P` storage or bounds.
+/// - `OsqpError::InvalidSettings` for settings outside their supported ranges.
+/// - `OsqpError::NonConvexProblem` if the main KKT factorisation fails.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+///   let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+///   let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+///   assert_eq(s.info.iter, 25)
+/// }
+/// ```
 pub fn Solver::setup(
   p : @csc.CscMatrix,
   q : FixedArray[Double],
@@ -1017,10 +1052,29 @@ fn Solver::compute_rho_estimate(self : Solver) -> Double {
 }
 
 ///|
-/// Sets a new rho and refactorises the KKT matrix (OSQP `osqp_update_rho`).
-/// The input must be positive and is clamped to the supported range.
-/// A refactorisation failure raises `NonConvexProblem` after rho has changed
-/// and leaves the KKT factors invalid.
+/// Sets a new base ADMM penalty `rho_new` and refactorises the KKT matrix
+/// (OSQP `osqp_update_rho`).
+///
+/// `rho_new` must be strictly positive (not `NaN`) and is clamped to
+/// `[1e-6, 1e6]`.
+///
+/// Errors:
+/// - `OsqpError::InvalidSettings` if `!(rho_new > 0.0)`.
+/// - `OsqpError::NonConvexProblem` if KKT refactorisation fails (after `rho`
+///   has been updated), leaving the KKT factors invalid until restored.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::diag(1, 2.0)
+///   let a = @csc.CscMatrix::diag(1, 1.0)
+///   let s = @osqp.Solver::setup(p, [-2.0], a, [0.0], [2.0])
+///   s.update_rho(0.5)
+///   inspect(s.settings.rho, content="0.5")
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+/// }
+/// ```
 pub fn Solver::update_rho(
   self : Solver,
   rho_new : Double,
@@ -1085,7 +1139,20 @@ fn Solver::has_solution(self : Solver) -> Bool {
 }
 
 ///|
-/// Resets the iterates to zero.
+/// Resets the internal primal and dual iterates (`x`, `z`, `y`) to zero.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::diag(1, 2.0)
+///   let a = @csc.CscMatrix::diag(1, 1.0)
+///   let s = @osqp.Solver::setup(p, [-2.0], a, [0.0], [2.0])
+///   s.solve()
+///   s.cold_start()
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+/// }
+/// ```
 pub fn Solver::cold_start(self : Solver) -> Unit {
   self.x.fill(0.0)
   self.z.fill(0.0)
@@ -1144,15 +1211,31 @@ fn Solver::store_solution(self : Solver) -> Unit {
 }
 
 ///|
-/// Runs ADMM until the termination criteria hold, infeasibility is
-/// detected, or `max_iter` is reached. Read the status in `info` and the
-/// result in `solution` (OSQP `osqp_solve`). Copy `solution.x`, `solution.y`
-/// or the certificate arrays to retain them across solves.
+/// Runs ADMM until termination criteria hold, infeasibility is detected, or
+/// `max_iter` is reached (OSQP `osqp_solve`).
 ///
-/// Raises `NonConvexProblem` if the main KKT factors are invalid at entry
-/// or refactorisation during a rho update fails. Failure to factorise the
-/// reduced polishing system sets `info.status_polish` to `-2` and returns
-/// with the previously stored solution arrays in place.
+/// Read the status and diagnostics in `self.info` and the primal/dual vectors
+/// (or infeasibility certificates) in `self.solution`. Copy `solution.x`,
+/// `solution.y` or the certificate arrays to retain them across solves.
+///
+/// Errors:
+/// - `OsqpError::NonConvexProblem` if the main KKT factors are invalid at
+///   entry or refactorisation during an adaptive `rho` update fails.
+///
+/// Failure to factorise the reduced polishing system sets `info.status_polish`
+/// to `-2` and returns with the previously stored solution arrays in place.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::diag(1, 2.0)
+///   let a = @csc.CscMatrix::diag(1, 1.0)
+///   let s = @osqp.Solver::setup(p, [-2.0], a, [0.0], [2.0])
+///   s.solve()
+///   assert_eq(s.info.status, @osqp.Solved)
+///   assert_true((s.solution.x[0] - 1.0).abs() < 1.0e-3)
+/// }
+/// ```
 pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
   if !self.kkt.factor_valid {
     raise NonConvexProblem

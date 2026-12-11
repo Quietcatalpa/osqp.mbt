@@ -1,9 +1,13 @@
 ///|
-/// Reported metrics for one penalty in the sample path.
+/// Reported metrics for one penalty `lambda` along the sample Lasso path.
 pub struct PathPoint {
+  /// L1 regularisation penalty `lambda`.
   lambda : Double
+  /// Number of fitted coefficients with `|x_j| > 1e-7`.
   nonzero : Int32
+  /// Original Lasso objective `1/2 ||Ax - b||_2^2 + lambda ||x||_1`.
   objective : Double
+  /// ADMM iterations taken for this `lambda`.
   iterations : Int32
 }
 
@@ -133,8 +137,28 @@ fn summarize(lambda : Double, solver : @osqp.Solver) -> PathPoint {
 }
 
 ///|
-/// Solves the fixed sample path, visiting each result before the solver is reused.
-/// Copy any solver vectors you need after the callback returns.
+/// Solves the fixed sample Lasso regularisation path, invoking `visit` for
+/// each penalty before the solver is updated and warm-started for the next.
+///
+/// Parameters:
+/// - `visit`: callback receiving `(point, solver)` at each penalty. Copy any
+///   solver vectors you need before returning from `visit`.
+///
+/// Errors:
+/// - Raises `@csc.CscError`, `@osqp.OsqpError`, or an internal `SolveFailed`
+///   error if setup, update, warm start, or any solve along the path fails.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let lambdas : Array[Double] = []
+///   @model.solve_path((pt, solver) => {
+///     assert_eq(solver.info.status, @osqp.Solved)
+///     lambdas.push(pt.lambda)
+///   })
+///   inspect(lambdas.length(), content="7")
+/// }
+/// ```
 pub fn solve_path(
   visit : (PathPoint, @osqp.Solver) -> Unit raise,
 ) -> Unit raise {

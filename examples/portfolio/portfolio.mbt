@@ -39,26 +39,57 @@ let corr : Array[Array[Double]] = [
 ]
 
 ///|
-/// Covariance matrix S[i][j] = vol_i vol_j corr_ij (dense, for checks).
+/// Returns the 8x8 covariance matrix `S[i][j] = vol[i] * vol[j] * corr[i][j]`
+/// for the illustrative asset classes (dense row-major, for checks).
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let s = @portfolio.covariance()
+///   inspect(s.length(), content="8")
+/// }
+/// ```
 pub fn covariance() -> Array[Array[Double]] {
   Array::makei(8, i => Array::makei(8, j => vol[i] * vol[j] * corr[i][j]))
 }
 
 ///|
-/// One point of the frontier.
+/// One point on the efficient frontier for a requested expected return target.
 pub struct FrontierPoint {
+  /// Target annualised expected return passed to `frontier`.
   target : Double
+  /// OSQP status message (e.g. `"solved"` or `"primal infeasible"`).
   status : String
-  /// Expected return mu'w (NaN when the target is unreachable).
+  /// Achieved expected return `mu' w` (`NaN` when the target is unreachable).
   ret : Double
-  /// Standard deviation sqrt(w' S w).
+  /// Portfolio standard deviation `sqrt(w' S w)` (`NaN` when unreachable).
   risk : Double
+  /// Copy of the portfolio weights in `names` order.
   weights : FixedArray[Double]
+  /// Number of OSQP iterations taken for this target.
   iterations : Int32
 }
 
 ///|
-/// Sets up the QP once and solves it for every target return.
+/// Sets up the Markowitz QP once and solves it for every target return in
+/// `targets` using warm-started bound updates.
+///
+/// Parameters:
+/// - `targets`: requested annualised return targets (as fractions).
+/// - `cap`: maximum weight per asset class (default `0.4`).
+///
+/// Errors:
+/// - Raises `@csc.CscError` or `@osqp.OsqpError` if matrix construction,
+///   setup, bound update, or solving fails (e.g. negative `cap`).
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let pts = @portfolio.frontier([0.05, 0.12])
+///   inspect(pts[0].status, content="solved")
+///   inspect(pts[1].status, content="primal infeasible")
+/// }
+/// ```
 pub fn frontier(
   targets : Array[Double],
   cap~ : Double = 0.4,

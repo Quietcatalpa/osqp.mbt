@@ -17,10 +17,13 @@ let returns_bps : FixedArray[FixedArray[Int32]] = [
 ]
 
 ///|
+/// Initial portfolio weights across the four sample assets.
 pub let current_weights : FixedArray[Double] = [0.4, 0.3, 0.2, 0.1]
 
 ///|
+/// Target benchmark weights across the four sample assets.
 pub let benchmark_weights : FixedArray[Double] = [0.1, 0.2, 0.3, 0.4]
 
 ///|
+/// Default two-way turnover limit `sum(|w_i - w0_i|) <= 0.3` for the sample.
 pub let turnover_limit : Double = 0.3

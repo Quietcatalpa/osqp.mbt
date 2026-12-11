@@ -34,7 +34,28 @@ fn covariance() -> Array[Array[Double]] {
 }
 
 ///|
-/// Minimizes the sample variance of the active return of the example portfolio.
+/// Minimizes the sample active-return variance of the example portfolio subject
+/// to full investment, long-only weights, and a two-way turnover limit.
+///
+/// Parameters:
+/// - `limit`: upper bound on two-way turnover `sum(|w_i - current_weights[i]|)`.
+///
+/// Returns a `TrackingResult` holding the solved `@osqp.Solver`, active-return
+/// variance, and realized turnover.
+///
+/// Errors:
+/// - Raises `@csc.CscError` or `@osqp.OsqpError` if setup or solving fails
+///   (for example, negative `limit` makes the turnover constraint infeasible or
+///   violates bound ordering).
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let res = @model.solve(@model.turnover_limit)
+///   assert_eq(res.solver.info.status, @osqp.Solved)
+///   assert_true((res.turnover - 0.3).abs() < 1.0e-6)
+/// }
+/// ```
 pub fn solve(limit : Double) -> TrackingResult raise {
   let n = current_weights.length()
   let width = 2 * n

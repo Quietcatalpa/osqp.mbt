@@ -95,7 +95,28 @@ fn read_header(
 }
 
 ///|
-/// Parses QPS text.
+/// Parses a convex QP in free-MPS QPS format (`ROWS`, `COLUMNS`, `RHS`,
+/// `RANGES`, `BOUNDS`, and `QUADOBJ` or `QMATRIX`).
+///
+/// Parameters:
+/// - `text`: QPS source text (LF or CRLF line endings; content after `ENDATA`
+///   is ignored).
+///
+/// Errors:
+/// - `QpsError::Syntax` for malformed headers, records, or numbers.
+/// - `QpsError::UnknownName` for undeclared row or column names.
+/// - `QpsError::Unsupported` for maximisation or integer/binary markers and bounds.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let prob = @qps.parse(
+///     "NAME DEMO\nROWS\n N obj\nCOLUMNS\n x obj 1.0\nQUADOBJ\n x x 2.0\nENDATA",
+///   )
+///   inspect(prob.name, content="DEMO")
+///   assert_eq(prob.var_names, ["x"])
+/// }
+/// ```
 pub fn parse(text : String) -> QpsProblem raise QpsError {
   let state = ParseState::new()
   let mut section = BeforeSection

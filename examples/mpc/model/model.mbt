@@ -1,27 +1,40 @@
 ///|
 /// Position in metres and velocity in metres per second.
 pub struct State {
+  /// Cart position in metres.
   position : Double
+  /// Cart velocity in metres per second.
   velocity : Double
 }
 
 ///|
-/// Measured state before applying the first input of the warm solution.
+/// Measured state and control diagnostics for one closed-loop MPC time step.
 pub struct Step {
+  /// Measured cart state before applying `acceleration`.
   state : State
+  /// Clamped first control input applied to the cart simulation.
   acceleration : Double
+  /// Raw first acceleration from the warm-started solver.
   warm_acceleration : Double
+  /// Raw first acceleration from the cold-started solver on the same state.
   cold_acceleration : Double
+  /// ADMM iterations taken by the warm-started solver.
   warm_iterations : Int32
+  /// ADMM iterations taken by the cold-started solver.
   cold_iterations : Int32
 }
 
 ///|
-/// The closed-loop trajectory and comparison on the same measured states.
+/// Closed-loop trajectory and warm- vs. cold-start iteration totals on the
+/// same measured states.
 pub struct Simulation {
+  /// Per-step trajectory and iteration comparison.
   steps : Array[Step]
+  /// Cart state after applying the final step's acceleration.
   final_state : State
+  /// Cumulative ADMM iterations across all warm-started solves.
   warm_iterations : Int32
+  /// Cumulative ADMM iterations across all cold-started solves.
   cold_iterations : Int32
 }
 
@@ -135,8 +148,22 @@ fn solve_acceleration(
 }
 
 ///|
-/// Simulate the fixed one-dimensional cart sample with a warm controller
-/// and a cold comparison on the same state at every time step.
+/// Simulates the fixed one-dimensional cart MPC sample for 30 steps, running a
+/// warm-started controller and a cold-started comparison on the same state
+/// at each step.
+///
+/// Errors:
+/// - Raises `@csc.CscError`, `@osqp.OsqpError`, or an internal `SolveFailed`
+///   error if setup, bound update, or any step's solve fails.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let sim = @model.simulate()
+///   inspect(sim.steps.length(), content="30")
+///   assert_true(sim.warm_iterations < sim.cold_iterations)
+/// }
+/// ```
 pub fn simulate() -> Simulation raise {
   let p = cost_matrix()
   let a = constraint_matrix()

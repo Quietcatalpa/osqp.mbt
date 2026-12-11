@@ -1,14 +1,62 @@
 # Changelog
 
-## Unreleased
+All notable changes to this project will be documented in this file.
 
-- Report the specific setting, vector, bound or matrix update that failed
-  validation. Setup rejects bounds reversed by infinity clamping.
-  Setup and vector updates reject NaN bounds, and setup consistently rejects
-  NaN settings. Invalid vector updates and warm starts leave solver state intact.
-- Add a runnable cart MPC example and the sample-only
-  `examples/mpc/model.simulate()` API for the trajectory and the warm- and
-  cold-start iteration totals on the same states.
-- Add a runnable linear soft-margin SVM example and the sample-only
-  `examples/svm/model.solve()` API, which returns the classifier fit
-  and the dual solver.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **Core ADMM solver (`Quietcatalpa/osqp`)**: `Solver::setup`, `Solver::solve`,
+  `Solver::warm_start`, `Solver::cold_start`, `Solver::update_data_vec`,
+  `Solver::update_data_mat` (full and indexed `P`/`A` updates), and
+  `Solver::update_rho`; Ruiz equilibration scaling, per-constraint `rho`,
+  iteration-based and KKT-error adaptive `rho`, primal and dual infeasibility
+  detection with certificates, solution polishing (`status_polish`), and
+  optional termination-checkpoint recording (`Settings::record_history`,
+  `Info::iteration_history`).
+- **Sparse matrix and linear algebra packages**:
+  - `csc`: compressed sparse column matrices (`CscMatrix`) with dense, triplet,
+    and raw constructors, transpose, upper-triangle extraction, symmetric
+    permutation, diagonal scaling, and matrix-vector operations.
+  - `qdldl`: symbolic elimination tree (`etree`) and numeric `LDL'`
+    factorisation (`factor`, `LdlFactorization`) with pattern-preserving
+    refactorisation and in-place triangular solves.
+  - `amd`: SuiteSparse approximate minimum degree fill-reducing ordering
+    (`valid`, `order`).
+- **QPS reader and CLI (`qps`, `cli`, `cmd/main`)**: free-MPS QPS parser
+  (`ROWS`, `COLUMNS`, `RHS`, `RANGES`, `BOUNDS`, `QUADOBJ`, `QMATRIX`) with
+  `QpsProblem::to_osqp`, CLI runner supporting `--eps`, `--polish`,
+  `--max-iter`, `--rho`, `--no-scaling`, and `--show-x`, plus a reproducible
+  reviewer quickstart (`examples/quickstart`).
+- **Domain examples**:
+  - Markowitz efficient frontier (`examples/portfolio`, `examples/frontier`).
+  - Index tracking with a two-way turnover limit (`examples/tracking`).
+  - Warm-started Lasso regression path (`examples/lasso`).
+  - Linear soft-margin SVM dual solver and primal fit recovery (`examples/svm`).
+  - One-dimensional cart MPC comparing warm- and cold-started solves
+    (`examples/mpc`).
+- **Verification, benchmarks, and documentation**:
+  - Golden test generator (`tools/gen_golden.py`) verifying bit-for-bit
+    agreement against OSQP 1.1.3 and QDLDL 0.1.9.post1 alongside NumPy and
+    SciPy independent checks.
+  - Maros–Mészáros solver benchmark (`tools/maros_meszaros`,
+    `tools/gen_maros_table.py`) and QPS parser benchmark
+    (`tools/qps_parse_bench`).
+  - Apache-2.0 license, `NOTICE`, and `THIRD_PARTY_LICENSES`.
+  - Complete `///` API documentation across all public packages with runnable
+    `mbt check` doc tests, Keep a Changelog `CHANGELOG.md`, and restructured
+    `README.md`.
+
+### Changed
+
+- Aligned setup, vector, bound, and matrix update validation with OSQP 1.1.3:
+  report the specific offending input, reject `NaN` settings/bounds and bounds
+  reversed by infinity clamping, and keep solver state intact on rejected
+  vector updates and warm starts.
+- Refactored `qps::parse` into streaming line-view scanning, section parsing,
+  and CSC assembly; separated `cli::run` into argument parsing, solving, and
+  report rendering; consolidated golden generation and shared solver test
+  fixtures; named polishing status codes and clarified public API contracts.

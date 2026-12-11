@@ -20,26 +20,52 @@ pub(all) suberror CscError {
 }
 
 ///|
-/// An `m x n` matrix in compressed sparse column form. The entries of column
-/// `j` are `x[p[j]..<p[j+1]]` at rows `i[p[j]..<p[j+1]]`.
+/// An `m x n` matrix in compressed sparse column (CSC) form.
+///
+/// The entries of column `j` are `x[p[j]..<p[j+1]]` at row indices
+/// `i[p[j]..<p[j+1]]`.
 ///
 /// `new` and `unchecked` share the supplied arrays with the caller.
 /// Treat `p` and `i` as a fixed sparsity pattern. In-place value operations
 /// write to the shared `x` array. Use `copy()` for independent storage.
 /// Operations assume consistent CSC storage and correctly sized buffers.
 pub struct CscMatrix {
+  /// Number of rows.
   m : Int32
+  /// Number of columns.
   n : Int32
+  /// Column pointer array of length `n + 1` with `p[0] = 0` and `p[n] = nnz`.
   p : FixedArray[Int32]
+  /// Row index array of length `nnz`.
   i : FixedArray[Int32]
+  /// Nonzero value array of length `nnz`.
   x : FixedArray[Double]
 }
 
 ///|
-/// Validates and wraps the existing arrays `p`, `i` and `x` without copying.
-/// Unsorted row indices are accepted and retain their input order. Each row
-/// index must be unique within its column.
-/// For use as solver P, supply the upper triangle with increasing row indices.
+/// Validates and wraps existing CSC arrays `p`, `i` and `x` without copying.
+///
+/// Parameters:
+/// - `m`, `n`: nonnegative row and column counts.
+/// - `p`: column pointers of length `n + 1` with `0 = p[0] <= ... <= p[n]`.
+/// - `i`: row indices of length `p[n]`, each in `0..<m` and unique per column.
+/// - `x`: values of length `p[n]`.
+///
+/// Unsorted row indices are accepted and retain their input order.
+/// For use as solver `P`, supply the upper triangle with increasing row indices.
+///
+/// Errors:
+/// - `CscError::LengthMismatch` for negative dimensions or mismatched array lengths.
+/// - `CscError::BadColumnPointers` if `p[0] != 0` or `p` decreases.
+/// - `CscError::BadRowIndex` if a row index is out of `0..<m` or repeated in a column.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let m = @csc.CscMatrix::new(2, 2, [0, 1, 2], [0, 1], [4.0, 2.0])
+///   inspect(m.nnz(), content="2")
+/// }
+/// ```
 pub fn CscMatrix::new(
   m : Int32,
   n : Int32,
@@ -86,10 +112,29 @@ pub fn CscMatrix::new(
 }
 
 ///|
-/// Builds a canonical matrix (rows sorted within each column, duplicates
-/// summed) from coordinate triplets `(rows[k], cols[k], vals[k])`.
-/// Use nonnegative dimensions and supply only upper-triangular entries for
-/// solver P, or take the upper triangle of the result with `triu()`.
+/// Builds a canonical CSC matrix (row indices sorted within each column,
+/// duplicate coordinates summed) from triplets `(rows[k], cols[k], vals[k])`.
+///
+/// Parameters:
+/// - `m`, `n`: nonnegative matrix dimensions.
+/// - `rows`, `cols`, `vals`: equal-length coordinate arrays.
+///
+/// Supply only upper-triangular entries for solver `P`, or take the upper
+/// triangle of the result with `triu()`.
+///
+/// Errors:
+/// - `CscError::LengthMismatch` if `rows`, `cols` and `vals` differ in length.
+/// - `CscError::BadRowIndex` if any coordinate lies outside `0..<m` x `0..<n`.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let a = @csc.CscMatrix::from_triplets(2, 2, [0, 0, 1], [0, 0, 1], [
+///     1.0, 3.0, 2.0,
+///   ])
+///   debug_inspect(a.to_dense(), content="[[4, 0], [0, 2]]")
+/// }
+/// ```
 pub fn CscMatrix::from_triplets(
   m : Int32,
   n : Int32,
@@ -142,9 +187,26 @@ pub fn CscMatrix::from_triplets(
 }
 
 ///|
-/// Builds canonical CSC from equal-length rows, storing all entries that
-/// differ from zero. Use `triu()` on the result for solver P if the dense
-/// input includes entries below the diagonal.
+/// Builds a canonical CSC matrix from dense row-major `rows`, storing all
+/// entries that differ from `0.0`.
+///
+/// Parameters:
+/// - `rows`: array of equal-length rows.
+///
+/// Use `triu()` on the result for solver `P` if the dense input includes
+/// entries below the diagonal.
+///
+/// Errors:
+/// - `CscError::LengthMismatch` if rows do not all have the same length.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [1.0, 2.0]]).triu()
+///   inspect(p.is_triu(), content="true")
+///   inspect(p.nnz(), content="3")
+/// }
+/// ```
 pub fn CscMatrix::from_dense(
   rows : Array[Array[Double]],
 ) -> CscMatrix raise CscError {
@@ -383,7 +445,21 @@ pub fn CscMatrix::symperm(
 }
 
 ///|
-/// Vertical concatenation `[A; B]` of two matrices with equal column counts.
+/// Returns the vertical concatenation `[self; other]` of two matrices with equal
+/// column counts.
+///
+/// Errors:
+/// - `CscError::LengthMismatch` if `self.n != other.n`.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let a = @csc.CscMatrix::diag(2, 1.0)
+///   let b = @csc.CscMatrix::from_dense([[2.0, 3.0]])
+///   let stacked = a.vstack(b)
+///   inspect("\{stacked.m}x\{stacked.n}", content="3x2")
+/// }
+/// ```
 pub fn CscMatrix::vstack(
   self : CscMatrix,
   other : CscMatrix,

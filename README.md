@@ -18,6 +18,68 @@ A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
    在 Bash 或 PowerShell 中运行对应脚本。输出 `OK: output matches expected_output.txt` 即验收通过。
    [Request, inputs, and expected output / 需求、输入与预期输出](examples/quickstart/REQUEST.md)
 
+## Install
+
+```bash
+moon add Quietcatalpa/osqp
+```
+
+## Quick start
+
+Solve the standard OSQP documentation QP in three steps (`P` upper-triangular CSC, `A` CSC, `Solver::setup`, `solve`):
+
+```moonbit
+let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])              // upper triangle of P
+let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
+s.solve()
+```
+
+```
+solved after 25 iterations, objective 1.8796620463400857
+x = 0.30137570387082474, 0.6983956863817343
+```
+
+These are the exact numbers OSQP 1.1.3 prints, bit for bit.
+
+## Contents
+
+- [Feature overview](#feature-overview)
+- [Why](#why)
+- [Detailed usage](#detailed-usage)
+  - [Updating data and warm starting](#updating-data-and-warm-starting)
+  - [Iteration history](#iteration-history)
+  - [Command line (QPS files)](#command-line-qps-files)
+- [Examples](#examples)
+  - [Efficient frontier](#efficient-frontier)
+  - [Index tracking with a turnover limit](#index-tracking-with-a-turnover-limit)
+  - [Lasso regression](#lasso-regression)
+  - [Linear soft-margin SVM](#linear-soft-margin-svm)
+  - [Model predictive control for a one-dimensional cart](#model-predictive-control-for-a-one-dimensional-cart)
+- [API at a glance](#api-at-a-glance)
+- [How it works](#how-it-works)
+- [How it is verified](#how-it-is-verified)
+  - [Maros–Mészáros results](#marosmészáros-results)
+  - [What the comparison found in OSQP itself](#what-the-comparison-found-in-osqp-itself)
+- [Performance](#performance)
+- [Not in scope](#not-in-scope)
+- [Known limitations](#known-limitations)
+- [Development notes](#development-notes)
+- [References](#references)
+- [License](#license)
+
+## Feature overview
+
+| Area | Package / Path | Capabilities |
+|---|---|---|
+| Core QP solver | `Quietcatalpa/osqp` | ADMM with Ruiz scaling, adaptive `rho`, primal/dual infeasibility certificates, solution polishing, warm/cold starts, in-place vector/matrix/rho updates, optional iteration history |
+| Sparse matrices | `Quietcatalpa/osqp/csc` | CSC storage (`new`, `unchecked`, `from_dense`, `from_triplets`), `triu`, `transpose`, `symperm`, `vstack`, `submatrix_by_rows`, diagonal scaling, norms, products |
+| Sparse `LDLᵀ` | `Quietcatalpa/osqp/qdldl` | Symbolic elimination tree (`etree`), numeric factorisation (`LdlFactorization::new`), pattern-preserving `refactor`, in-place triangular solves |
+| Ordering | `Quietcatalpa/osqp/amd` | SuiteSparse approximate minimum degree ordering (`valid`, `order`) for symmetric patterns |
+| QPS & CLI | `Quietcatalpa/osqp/qps`, `cli`, `cmd/main` | Free-MPS + `QUADOBJ`/`QMATRIX` reader, `to_osqp()`, CLI solver for `.QPS` files |
+| Examples | `examples/{frontier,tracking,lasso,svm,mpc}` | Portfolio efficient frontier, index tracking, Lasso path, soft-margin SVM, 1D cart MPC |
+| Verification | `tools/gen_golden.py`, `tools/maros_meszaros`, `tools/qps_parse_bench` | Bit-for-bit golden checks against OSQP 1.1.3 & QDLDL 0.1.9.post1, independent SciPy/Python checks, solver & parser benchmarks |
+
 ## Why
 
 OSQP solves problems of the form
@@ -40,32 +102,12 @@ sparse QP solver with linear constraints, infeasibility detection and a standard
 
 > Status: all features below are implemented and tested (MoonBit Hackathon 2026, December round).
 
-## Install
+## Detailed usage
 
-```bash
-moon add Quietcatalpa/osqp
-```
+### Updating data and warm starting
 
-## Quick start
-
-The example from OSQP's documentation:
-
-```moonbit
-let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])              // upper triangle of P
-let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
-let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
-s.solve()
-```
-
-```
-solved after 25 iterations, objective 1.8796620463400857
-x = 0.30137570387082474, 0.6983956863817343
-```
-
-These are exactly the numbers OSQP 1.1.3 prints, bit for bit.
-
-Update one stored value of P and solve again using the same solver. In this example, index `1`
-selects the off-diagonal entry in the CSC upper triangle of P.
+Update one stored value of `P` on the solver from [Quick start](#quick-start) and solve again.
+Index `1` selects the off-diagonal entry in the CSC upper triangle of `P`:
 
 ```moonbit
 s.update_data_mat(px=[1.35], px_idx=[1])
@@ -114,8 +156,7 @@ iteration, residuals and gap in `info`.
 
 ### Command line (QPS files)
 
-The reviewer portfolio solves in 75 iterations and reports an objective of `4.92874e+00`
-with weights for all three assets. [Complete CLI output](examples/quickstart/expected_output.txt).
+Solve any free-MPS QPS file directly from the command line:
 
 ```bash
 moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
@@ -129,9 +170,14 @@ objective   5.32665e+00
 residuals   primal 9.81308e-17, dual 5.28114e-16
 ```
 
-(the published optimum of HS52 is 5.32664756).
+(The published optimum of HS52 is 5.32664756.) On the reviewer quickstart problem
+`examples/quickstart/problem.qps` (`--polish --eps 1e-6 --show-x`), the CLI solves
+in 75 iterations and reports an objective of `4.92874e+00` with weights for all three
+assets ([expected output](examples/quickstart/expected_output.txt)).
 
-### Example: an efficient frontier
+## Examples
+
+### Efficient frontier
 
 `moon run --frozen examples/frontier` builds a long-only mean-variance portfolio of eight asset classes
 (fully invested, 40% position caps) once, then sweeps the required return, changing only one bound
@@ -177,7 +223,7 @@ For `x = (w, t)`, OSQP receives the upper triangle of the block-diagonal matrix
 dropped for the solve. The example evaluates the full variance at the resulting weights
 and reports its square root as tracking error.
 
-`moon run --frozen examples/tracking` prints the following result.
+`moon run --frozen examples/tracking` prints the following result:
 
 ```text
 status              solved
@@ -418,6 +464,7 @@ update before solving again.
 |---|---|
 | `frontier(targets, cap~)` in `examples/portfolio` | solve a series of target returns for the illustrative portfolio, with `cap` defaulting to `0.4` |
 | `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
+| `solve_path(visit)` in `examples/lasso/model` | solve the fixed sample Lasso path and invoke `visit` at each penalty |
 | `solve()` in `examples/svm/model` | train the linear classifier on the fixed sample and return the fit and dual solver |
 | `simulate()` in `examples/mpc/model` | run the fixed cart simulation and return the trajectory and iteration totals |
 
@@ -445,7 +492,8 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 188 tests, including 79 generated reference tests.
+`*_gen_test.mbt` files. The test suite contains 187 unit and golden tests across `*_test.mbt` files
+(including 79 generated reference tests) plus 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -509,14 +557,6 @@ status, ρ updates, objectives, residuals, the gap, ρ estimate, primal-dual
 integral, relative KKT error, solution vectors, and infeasibility certificates.
 OSQP's unavailable-value sentinel is mapped to NaN before comparison.
 
-Times are wall-clock microseconds per `Solver::solve()`, including polishing.
-For each case and backend, the runner prepares 128 fresh solvers per batch,
-times their solves with MoonBit's monotonic clock, and divides by 128. The table
-reports the median of 11 batches after four warmup batches. File I/O, parsing,
-setup, compilation, and process startup are outside the timed interval. The
-measurements use release builds on Windows (build 26300), Intel Core i9-14900HX,
-MoonBit 0.1.20261207 with moonrun for wasm-gc, and Node.js 24.15.0 for JS.
-
 With the verification dependencies installed, regenerate the table with
 `python tools/gen_maros_table.py --write`.
 
@@ -532,10 +572,13 @@ With the verification dependencies installed, regenerate the table with
 
 ## Performance
 
-The wasm-gc and JS timings report median wall-clock microseconds per
-`Solver::solve()`, including polishing. The timed interval starts after
-setup. The table includes the full timing method and reproduction command.
-[Maros–Mészáros results](#marosmészáros-results).
+The Maros–Mészáros wasm-gc and JS timings above report median wall-clock microseconds per
+`Solver::solve()`, including polishing. For each case and backend, the runner prepares 128 fresh
+solvers per batch, times their solves with MoonBit's monotonic clock, and divides by 128, reporting
+the median of 11 batches after four warmup batches. File I/O, parsing, setup, compilation, and
+process startup are outside the timed interval. Measurements used release builds on Windows
+(build 26300), Intel Core i9-14900HX, MoonBit 0.1.20261207 with `moonrun` for wasm-gc, and
+Node.js 24.15.0 for JS.
 
 The QPS parser benchmark reports median microseconds per `qps.parse()` for
 4,000 and 20,000 variables, each with one constraint per variable. Each batch

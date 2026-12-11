@@ -9,7 +9,24 @@ pub(all) suberror CliError {
 }
 
 ///|
-/// Runs the command; `argv` excludes the program name.
+/// Parses CLI options, solves a QPS problem, and returns the formatted report
+/// (or `usage` when `--help` / `-h` is given).
+///
+/// Parameters:
+/// - `argv`: command-line arguments excluding the program name.
+/// - `read_file`: file-reading callback invoked with the QPS file path.
+///
+/// Errors:
+/// - `CliError::Usage` on invalid arguments, unreadable files, QPS parse
+///   failures, inconsistent data, non-convex problems, or invalid solver settings.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let out = @cli.run(["--help"], _ => "")
+///   assert_true(out.has_prefix("usage: osqp FILE.QPS"))
+/// }
+/// ```
 pub fn run(
   argv : Array[String],
   read_file : (String) -> String raise,

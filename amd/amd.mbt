@@ -34,14 +34,26 @@ pub(all) suberror AmdError {
 }
 
 ///|
-/// Checks a CSC pattern (`AMD_valid`). Returns `0` (`AMD_OK`),
-/// `1` (`AMD_OK_BUT_JUMBLED`) for unsorted or repeated row indices within
-/// a column, or `-2` (`AMD_INVALID`) for negative dimensions, invalid
-/// pointers or out-of-range row indices.
+/// Checks a CSC sparsity pattern (`AMD_valid`).
 ///
-/// For nonnegative dimensions, `ap` must have at least `n_col + 1` entries
-/// and `ai` must cover the row entries addressed by the pointers (at least
-/// `ap[n_col]` entries for valid pointers). Buffer lengths are unchecked.
+/// Parameters:
+/// - `n_row`, `n_col`: matrix dimensions.
+/// - `ap`: column pointers (at least `n_col + 1` entries for nonnegative dimensions).
+/// - `ai`: row indices (at least `ap[n_col]` entries when pointers are valid).
+///
+/// Buffer lengths are unchecked. Returns `0` (`AMD_OK`) for a sorted,
+/// duplicate-free pattern, `1` (`AMD_OK_BUT_JUMBLED`) for unsorted or
+/// repeated row indices within a column, or `-2` (`AMD_INVALID`) for
+/// negative dimensions, invalid pointers, or out-of-range row indices.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   inspect(@amd.valid(2, 2, [0, 1, 2], [0, 1]), content="0")
+///   inspect(@amd.valid(2, 2, [0, 2, 2], [1, 0]), content="1")
+///   inspect(@amd.valid(-1, 2, [0, 0, 0], []), content="-2")
+/// }
+/// ```
 pub fn valid(
   n_row : Int32,
   n_col : Int32,
@@ -853,12 +865,29 @@ fn post_tree(
 }
 
 ///|
-/// Fill-reducing ordering of the symmetric pattern `A + A'` (`AMD_order`).
+/// Computes a fill-reducing ordering of the symmetric pattern `A + A'`
+/// (`AMD_order`).
 ///
-/// `(n, ap, ai)` is an `n x n` CSC pattern (values are not needed; giving only
-/// the upper triangle is fine, as OSQP does). Returns `perm` with `perm[k]`
-/// the original index of the `k`-th pivot. `dense` and `aggressive` are AMD's
-/// two controls (defaults 10 and true, the values OSQP uses).
+/// Parameters:
+/// - `n`: dimension of the square `n x n` pattern (`n >= 0`).
+/// - `ap`, `ai`: CSC column pointers (length `>= n + 1`) and row indices
+///   (length `>= ap[n]`); supplying only the upper triangle is sufficient.
+/// - `dense`: dense-row threshold control (default `10.0`, as used by OSQP).
+/// - `aggressive`: whether to perform aggressive absorption (default `true`).
+///
+/// Returns `perm` with `perm[k]` giving the original index of the `k`-th pivot.
+///
+/// Errors:
+/// - `AmdError::InvalidMatrix` if `n < 0`, buffer lengths are too short, or
+///   the pattern fails `valid`.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let perm = @amd.order(3, [0, 1, 2, 3], [0, 1, 2])
+///   inspect(perm.length(), content="3")
+/// }
+/// ```
 pub fn order(
   n : Int32,
   ap : FixedArray[Int32],

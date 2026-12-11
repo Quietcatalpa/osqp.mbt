@@ -1,9 +1,13 @@
 ///|
-/// Classifier and training metrics for the fixed two-dimensional sample.
+/// Linear classifier and training metrics for the fixed two-dimensional sample.
 pub struct Fit {
+  /// Normal vector `(w_0, w_1)` of the separating hyperplane.
   w : (Double, Double)
+  /// Bias term `b` averaged over free support vectors (`0 < alpha_i < C`).
   b : Double
+  /// Count of support vectors with `alpha_i > 1e-7`.
   support_vectors : Int32
+  /// Fraction of training points classified correctly by `w'x + b >= 0`.
   training_accuracy : Double
 }
 
@@ -118,7 +122,20 @@ fn recover_fit(alpha : FixedArray[Double]) -> Fit raise FitError {
 }
 
 ///|
-/// Solves the sample dual and returns the classifier and solver diagnostics.
+/// Solves the sample soft-margin SVM dual QP and returns `(Fit, @osqp.Solver)`.
+///
+/// Errors:
+/// - Raises `@csc.CscError`, `@osqp.OsqpError`, or an internal `FitError` if
+///   solving fails or no free support vector exists to recover the bias.
+///
+/// Example:
+/// ```mbt check
+/// test {
+///   let (fit, solver) = @model.solve()
+///   assert_eq(solver.info.status, @osqp.Solved)
+///   inspect(fit.support_vectors, content="8")
+/// }
+/// ```
 pub fn solve() -> (Fit, @osqp.Solver) raise {
   let n = points.length()
   let settings = @osqp.Settings::new()
