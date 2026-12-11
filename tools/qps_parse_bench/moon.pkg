@@ -1,0 +1,6 @@
+import {
+  "Quietcatalpa/osqp/qps",
+  "moonbitlang/core/bench",
+}
+
+pkgtype(kind: "executable")

@@ -221,6 +221,17 @@ test "ENDATA discards later headers and records" {
 }
 
 ///|
+test "CRLF records and ENDATA work with or without a trailing newline" {
+  let text = "NAME X\r\n* comment\r\n\r\nROWS\r\n N cost\r\n\t \r\nCOLUMNS\r\n\tz\tcost\t2\r\nENDATA"
+  for tail in ["", "\r\n", "\r\nUNKNOWN\r\n\tz\tcost\tone"] {
+    let p = @qps.parse(text + tail)
+    assert_eq(p.name, "X")
+    assert_eq(p.var_names, ["z"])
+    assert_eq(p.q, [2.0])
+  }
+}
+
+///|
 test "empty input and EOF without ENDATA are accepted" {
   let empty = @qps.parse("")
   assert_eq(empty.name, "")

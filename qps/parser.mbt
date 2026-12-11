@@ -65,7 +65,7 @@ fn ParseState::new() -> ParseState {
 }
 
 ///|
-fn fields(line : String) -> Array[String] {
+fn fields(line : StringView) -> Array[String] {
   line
   .split(" ")
   .flat_map(s => s.split("\t"))
@@ -99,19 +99,16 @@ fn read_header(
 pub fn parse(text : String) -> QpsProblem raise QpsError {
   let state = ParseState::new()
   let mut section = BeforeSection
-  let lines = text
-    .split("\n")
-    .map(s => s.trim_end(chars="\r").to_owned())
-    .collect()
-  for k in 0..<lines.length() {
-    let line = k + 1
-    let raw = lines[k]
+  let mut line_number = 0
+  for line in text.split("\n") {
+    line_number += 1
+    let raw = line.trim_end(chars="\r")
     if raw.trim().length() == 0 || raw.has_prefix("*") {
       continue
     }
     let record = fields(raw)
     if !raw.has_prefix(" ") && !raw.has_prefix("\t") {
-      section = read_header(record, line)
+      section = read_header(record, line_number)
       match section {
         Name => state.name = record[1:].to_owned().join(" ")
         EndData => break
@@ -119,7 +116,7 @@ pub fn parse(text : String) -> QpsProblem raise QpsError {
       }
       continue
     }
-    state.read_record(section, record, line)
+    state.read_record(section, record, line_number)
   }
   state.finish()
 }
