@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/examples/mpc/model"
+
+// Values
+pub fn simulate() -> Simulation raise
+
+// Errors
+
+// Types and methods
+pub struct Simulation {
+  steps : Array[Step]
+  final_state : State
+  warm_iterations : Int32
+  cold_iterations : Int32
+}
+
+pub struct State {
+  position : Double
+  velocity : Double
+}
+
+pub struct Step {
+  state : State
+  acceleration : Double
+  warm_acceleration : Double
+  cold_acceleration : Double
+  warm_iterations : Int32
+  cold_iterations : Int32
+}
+
+// Type aliases
+
+// Traits

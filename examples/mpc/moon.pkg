@@ -1,0 +1,5 @@
+import {
+  "Quietcatalpa/osqp/examples/mpc/model",
+}
+
+pkgtype(kind: "executable")

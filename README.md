@@ -270,6 +270,52 @@ independently solves the primal in `(w, b, ξ)`, minimizing
 The largest absolute difference in `w` and `b` is about `8.05e-9`.
 The largest checked KKT residual is about `2.78e-16`.
 
+### Model predictive control for a one-dimensional cart
+
+The cart starts at `p = -2 m` with zero velocity and must come to rest at
+the origin. The controller predicts `N = 8` intervals of `Δt = 0.25 s`
+and repeats the solve for 30 steps. With acceleration held constant over
+each interval, the predicted states obey
+
+```text
+p[k+1] = p[k] + Δt v[k] + (Δt²/2) a[k]
+v[k+1] = v[k] + Δt a[k]
+|v[k+1]| ≤ 1.25 m/s
+|a[k]|   ≤ 1 m/s²
+```
+
+The decision vector is `z = (p[0], v[0], …, p[N], v[N], a[0], …, a[N-1])`.
+The QP minimizes `½ Σₖ₌₀ᴺ (4 p[k]² + v[k]²) + ½ Σₖ₌₀ᴺ⁻¹ 0.25 a[k]²`.
+Thus `P` is diagonal with weights `(4, 1)` for each state and `0.25` for
+each input, and `q = 0`. The rows of `A` fix `(p[0], v[0])` to the measured
+state, enforce the zero-residual dynamics, and bound each predicted velocity
+and acceleration. Position is free within the dynamics and penalized by
+the cost, including at the end of the horizon.
+
+The cold and warm solvers each factor the QP once. On each new measurement,
+`update_data_vec` changes only the first two entries of both bound vectors.
+The constraint types and fixed `ρ = 0.5` preserve the KKT factorization.
+The warm solver retains its previous ADMM iterates. The cold solver clears
+its iterates on the same measured states. Only the warm solver's first
+acceleration drives the simulation, clamped to the actuator limit to account
+for solve tolerance. Each output row reports the measured state before applying it.
+
+Run `moon run --frozen examples/mpc`. Selected lines from the run follow.
+
+```text
+step  position (m)  velocity (m/s)  acceleration (m/s^2)  warm iters  cold iters
+1  -2  0  1  70  70
+2  -1.96875  0.25  0.999999732809508  65  125
+6  -1.2187500866339958  1.2499998802032513  -0.11735752583564148  45  45
+30  -0.00003575229881481433  0.000022962515242492177  0.000032543838098477835  25  30
+Final state: position=-0.000028994675063613852 m, velocity=0.00003109847476711164 m/s
+Total iterations: warm=1210, cold=1500, saved=290
+```
+
+Warm starting saved 290 iterations (19.3%) over this trajectory. The
+OSQP 1.1.3 golden test checks all 30 measured states, both first inputs,
+the applied acceleration, the iteration counts and the final state bit for bit.
+
 ## API at a glance
 
 ### Solver and input
@@ -334,6 +380,7 @@ A solve that skips polishing can retain the previous polishing status.
 | `frontier(targets, cap~)` in `examples/portfolio` | solve a series of target returns for the illustrative portfolio, with `cap` defaulting to `0.4` |
 | `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 | `solve()` in `examples/svm/model` | train the linear classifier on the fixed sample and return the fit and dual solver |
+| `simulate()` in `examples/mpc/model` | run the fixed cart simulation and return the trajectory and iteration totals |
 
 ## How it works
 
@@ -359,7 +406,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 126 tests, including 78 generated reference tests.
+`*golden*_test.mbt` files. The suite has 127 tests, including 79 generated reference tests.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -374,6 +421,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 | Lasso regression example | OSQP 1.1.3 and independent Python coordinate descent, seven penalties | all solver comparisons **bit for bit**, original Lasso objectives within 1e-6 relative error of coordinate descent |
 | Soft-margin SVM example | OSQP 1.1.3, SciPy 1.15.3 `trust-constr` on the primal, and analytic KKT checks | dual solver results **bit for bit**, weights and bias within 1e-6 of the independent primal solution |
+| Cart MPC example | OSQP 1.1.3, two warm/cold solves per step on the same 30-step state sequence | states, raw and applied controls, and iteration counts **bit for bit** |
 
 Golden regeneration was verified with Python 3.13.5, MoonBit 0.1.20261207, and the four
 versions pinned in `tools/requirements.txt`. Run these commands from the root of a separate
@@ -387,9 +435,9 @@ moon test --frozen --target wasm-gc
 moon test --frozen --target js
 ```
 
-Compare the 35 JSON files under `testdata/golden/`, the nine generated test files matching
+Compare the 36 JSON files under `testdata/golden/`, the ten generated test files matching
 `*_gen_test.mbt`, and the `sample_data.mbt` files under `examples/tracking/model`,
-`examples/lasso/model` and `examples/svm/model` with the original fixtures.
+`examples/lasso/model`, `examples/svm/model` and `examples/mpc/model` with the original fixtures.
 Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
 if needed.
 
@@ -523,6 +571,11 @@ the review of every component are the author's.
   [SciPy trust-constr](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-trustconstr.html),
   [sample and golden provenance](testdata/golden/SOURCE.md#soft-margin-svm),
   [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+* The cart MPC example derives the QP from constant-acceleration kinematics.
+  The example and its synthetic trajectory are distributed under this project's
+  Apache-2.0 license. SciPy 1.15.3 (BSD-3-Clause) builds the reference matrices
+  and OSQP Python 1.1.3 (Apache-2.0) produces the reference solves.
+  [Sample and golden provenance](testdata/golden/SOURCE.md#cart-mpc).
 
 ## License
 

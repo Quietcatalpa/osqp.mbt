@@ -1,0 +1,301 @@
+{
+ "final_state": {
+  "position": -2.8994675063613852e-05,
+  "velocity": 3.109847476711164e-05
+ },
+ "sample": {
+  "acceleration_limit": 1.0,
+  "dt": 0.25,
+  "horizon": 8,
+  "initial_position": -2.0,
+  "initial_velocity": 0.0,
+  "input_weight": 0.25,
+  "position_weight": 4.0,
+  "simulation_steps": 30,
+  "speed_limit": 1.25,
+  "velocity_weight": 1.0
+ },
+ "settings": {
+  "adaptive_rho": false,
+  "check_termination": 5,
+  "eps_abs": 1e-07,
+  "eps_rel": 1e-07,
+  "rho": 0.5
+ },
+ "steps": [
+  {
+   "acceleration": 1.0,
+   "cold_acceleration": 1.0000002432303625,
+   "cold_iterations": 70,
+   "position": -2.0,
+   "velocity": 0.0,
+   "warm_acceleration": 1.0000002432303625,
+   "warm_iterations": 70
+  },
+  {
+   "acceleration": 0.999999732809508,
+   "cold_acceleration": 0.999999997841223,
+   "cold_iterations": 125,
+   "position": -1.96875,
+   "velocity": 0.25,
+   "warm_acceleration": 0.999999732809508,
+   "warm_iterations": 65
+  },
+  {
+   "acceleration": 0.9999998670175436,
+   "cold_acceleration": 1.000000005453758,
+   "cold_iterations": 120,
+   "position": -1.875000008349703,
+   "velocity": 0.499999933202377,
+   "warm_acceleration": 0.9999998670175436,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": 0.9999999209859529,
+   "cold_acceleration": 1.0000000177017276,
+   "cold_iterations": 110,
+   "position": -1.7187500292048103,
+   "velocity": 0.749999899956763,
+   "warm_acceleration": 0.9999999209859529,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": 1.0,
+   "cold_acceleration": 0.9999996595061513,
+   "cold_iterations": 105,
+   "position": -1.5000000566848086,
+   "velocity": 0.9999998802032513,
+   "warm_acceleration": 1.0000000352371998,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.11735752583564148,
+   "cold_acceleration": -0.11735752598979723,
+   "cold_iterations": 45,
+   "position": -1.2187500866339958,
+   "velocity": 1.2499998802032513,
+   "warm_acceleration": -0.11735752583564148,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.8450380129044179,
+   "cold_acceleration": -0.8450380111541622,
+   "cold_iterations": 45,
+   "position": -0.9099175392655466,
+   "velocity": 1.2206604987443408,
+   "warm_acceleration": -0.8450380129044179,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -1.0,
+   "cold_acceleration": -0.999999972191257,
+   "cold_iterations": 45,
+   "position": -0.6311598524827244,
+   "velocity": 1.0094009955182364,
+   "warm_acceleration": -1.0000000062260304,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.9266719722911068,
+   "cold_acceleration": -0.9266719681574098,
+   "cold_iterations": 45,
+   "position": -0.41005960360316535,
+   "velocity": 0.7594009955182364,
+   "warm_acceleration": -0.9266719722911068,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.7368092036844929,
+   "cold_acceleration": -0.7368092021022776,
+   "cold_iterations": 45,
+   "position": -0.24916785385770335,
+   "velocity": 0.5277330024454596,
+   "warm_acceleration": -0.7368092036844929,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.5365222911695735,
+   "cold_acceleration": -0.5365222907544382,
+   "cold_iterations": 45,
+   "position": -0.14025989086147883,
+   "velocity": 0.3435307015243364,
+   "warm_acceleration": -0.5365222911695735,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.3642599898135082,
+   "cold_acceleration": -0.3642599897824664,
+   "cold_iterations": 45,
+   "position": -0.0711435370794439,
+   "velocity": 0.20940012873194302,
+   "warm_acceleration": -0.3642599898135082,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.23185448249658225,
+   "cold_acceleration": -0.23185448247655946,
+   "cold_iterations": 45,
+   "position": -0.030176629578130276,
+   "velocity": 0.11833513127856597,
+   "warm_acceleration": -0.23185448249658225,
+   "warm_iterations": 45
+  },
+  {
+   "acceleration": -0.13788458249599317,
+   "cold_acceleration": -0.13788458237171264,
+   "cold_iterations": 40,
+   "position": -0.007838299336506978,
+   "velocity": 0.06037151065442041,
+   "warm_acceleration": -0.13788458249599317,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": -0.07551508855492561,
+   "cold_acceleration": -0.07551508852094779,
+   "cold_iterations": 40,
+   "position": 0.0029456851240983375,
+   "velocity": 0.025900365030422118,
+   "warm_acceleration": -0.07551508855492561,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": -0.03671297174866624,
+   "cold_acceleration": -0.036712971758654116,
+   "cold_iterations": 40,
+   "position": 0.0070609298643624415,
+   "velocity": 0.007021592891690714,
+   "warm_acceleration": -0.03671297174866624,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": -0.014237125463487158,
+   "cold_acceleration": -0.014237125490580359,
+   "cold_iterations": 40,
+   "position": 0.007669047720139301,
+   "velocity": -0.002156650045475845,
+   "warm_acceleration": -0.014237125463487158,
+   "warm_iterations": 40
+  },
+  {
+   "acceleration": -0.0023574035524333153,
+   "cold_acceleration": -0.002357403762185014,
+   "cold_iterations": 40,
+   "position": 0.006684975038036366,
+   "velocity": -0.005715931411347634,
+   "warm_acceleration": -0.0023574035524333153,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.003084061620271506,
+   "cold_acceleration": 0.0030840616056025446,
+   "cold_iterations": 40,
+   "position": 0.005182323324185917,
+   "velocity": -0.006305282299455963,
+   "warm_acceleration": 0.003084061620271506,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.004901594776892261,
+   "cold_acceleration": 0.004901594847683082,
+   "cold_iterations": 40,
+   "position": 0.0037023796749554106,
+   "velocity": -0.0055342668943880865,
+   "warm_acceleration": 0.004901594776892261,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.004881160676599465,
+   "cold_acceleration": 0.004881160772311771,
+   "cold_iterations": 40,
+   "position": 0.0024719877881362717,
+   "velocity": -0.004308868200165021,
+   "warm_acceleration": 0.004881160676599465,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.004081281576515255,
+   "cold_acceleration": 0.0040812818976216185,
+   "cold_iterations": 35,
+   "position": 0.0015473070092387497,
+   "velocity": -0.003088578031015155,
+   "warm_acceleration": 0.004081281576515255,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.0030791015454945765,
+   "cold_acceleration": 0.0030791017695868334,
+   "cold_iterations": 35,
+   "position": 0.0009027025507510626,
+   "velocity": -0.0020682576368863414,
+   "warm_acceleration": 0.0030791015454945765,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.0021532063495690494,
+   "cold_acceleration": 0.0021532064960221365,
+   "cold_iterations": 35,
+   "position": 0.0004818600648261828,
+   "velocity": -0.0012984822505126973,
+   "warm_acceleration": 0.0021532063495690494,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.0014098758029519258,
+   "cold_acceleration": 0.0014098758926016299,
+   "cold_iterations": 35,
+   "position": 0.00022452720062204128,
+   "velocity": -0.0007601806631204349,
+   "warm_acceleration": 0.0014098758029519258,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.0008647810604263669,
+   "cold_acceleration": 0.0008647809245458339,
+   "cold_iterations": 30,
+   "position": 7.854065368418023e-05,
+   "velocity": -0.0004077117123824535,
+   "warm_acceleration": 0.0008647810604263669,
+   "warm_iterations": 35
+  },
+  {
+   "acceleration": 0.0004924646640089186,
+   "cold_acceleration": 0.0004924645033824485,
+   "cold_iterations": 30,
+   "position": 3.6371337268908305e-06,
+   "velocity": -0.00019151644727586175,
+   "warm_acceleration": 0.0004924646640089186,
+   "warm_iterations": 30
+  },
+  {
+   "acceleration": 0.0002540791935885135,
+   "cold_acceleration": 0.0002540791028547644,
+   "cold_iterations": 30,
+   "position": -2.8852457341795898e-05,
+   "velocity": -6.840028127363211e-05,
+   "warm_acceleration": 0.0002540791935885135,
+   "warm_iterations": 30
+  },
+  {
+   "acceleration": 0.00011137199247598365,
+   "cold_acceleration": 0.00011137194621513394,
+   "cold_iterations": 30,
+   "position": -3.801255286056288e-05,
+   "velocity": -4.880482876503737e-06,
+   "warm_acceleration": 0.00011137199247598365,
+   "warm_iterations": 30
+  },
+  {
+   "acceleration": 3.2543838098477835e-05,
+   "cold_acceleration": 3.2543515355958974e-05,
+   "cold_iterations": 30,
+   "position": -3.575229881481433e-05,
+   "velocity": 2.2962515242492177e-05,
+   "warm_acceleration": 3.2543838098477835e-05,
+   "warm_iterations": 25
+  }
+ ],
+ "total_iterations": {
+  "cold": 1500,
+  "warm": 1210
+ }
+}

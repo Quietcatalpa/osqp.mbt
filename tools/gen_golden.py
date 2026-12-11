@@ -1027,6 +1027,134 @@ let penalty : Double = {mbt_float(penalty)}
     return 2
 
 
+# ---------------------------------------------------------------- Cart MPC
+def mpc_problem(sample):
+    n, dt = sample["horizon"], sample["dt"]
+    f = sp.csc_matrix([[1.0, dt], [0.0, 1.0]])
+    b = sp.csc_matrix([[0.5 * dt * dt], [dt]])
+    shift = sp.diags([1.0], [-1], shape=(n + 1, n + 1), format="csc")
+    dynamics = sp.eye(2 * (n + 1), format="csc") - sp.kron(shift, f, format="csc")
+    inputs = sp.vstack([sp.csc_matrix((2, n)), -sp.kron(sp.eye(n), b)], format="csc")
+    speed = sp.kron(
+        sp.eye(n), sp.csc_matrix([[0.0, 1.0]]), format="csc",
+    )
+    a = sp.bmat([
+        [dynamics, inputs],
+        [sp.hstack([sp.csc_matrix((n, 2)), speed]), sp.csc_matrix((n, n))],
+        [sp.csc_matrix((n, 2 * (n + 1))), sp.eye(n)],
+    ], format="csc")
+    a.sort_indices()
+    p = sp.diags(
+        [sample["position_weight"], sample["velocity_weight"]] * (n + 1)
+        + [sample["input_weight"]] * n, format="csc",
+    )
+    q = np.zeros(p.shape[0])
+    upper = np.array(
+        [0.0] * (2 * (n + 1))
+        + [sample["speed_limit"]] * n + [sample["acceleration_limit"]] * n,
+    )
+    lower = upper.copy()
+    lower[2 * (n + 1):] *= -1.0
+    lower[:2] = upper[:2] = sample["initial_position"], sample["initial_velocity"]
+    return p, q, a, lower, upper
+
+
+def mpc_osqp_trajectory(sample, settings):
+    import osqp
+
+    p, q, a, lower, upper = mpc_problem(sample)
+    warm, cold = osqp.OSQP(), osqp.OSQP()
+    warm.setup(p, q, a, lower, upper, verbose=False, **settings)
+    cold.setup(p, q, a, lower, upper, verbose=False, warm_starting=False, **settings)
+    position, velocity = lower[:2].tolist()
+    dt = sample["dt"]
+    limit = sample["acceleration_limit"]
+    first_input = 2 * (sample["horizon"] + 1)
+    steps = []
+    for k in range(sample["simulation_steps"]):
+        if k > 0:
+            lower[:2] = upper[:2] = position, velocity
+            warm.update(l=lower, u=upper)
+            cold.update(l=lower, u=upper)
+        warm_result, cold_result = warm.solve(), cold.solve()
+        for mode, result in (("warm", warm_result), ("cold", cold_result)):
+            if result.info.status != "solved":
+                raise ValueError(f"MPC step {k + 1} ({mode}): {result.info.status}")
+        warm_input = float(warm_result.x[first_input])
+        cold_input = float(cold_result.x[first_input])
+        applied_input = min(max(warm_input, -limit), limit)
+        steps.append(dict(
+            position=position, velocity=velocity, acceleration=applied_input,
+            warm_acceleration=warm_input, cold_acceleration=cold_input,
+            warm_iterations=warm_result.info.iter, cold_iterations=cold_result.info.iter,
+        ))
+        position = (position + dt * velocity) + (0.5 * dt * dt) * applied_input
+        velocity = velocity + dt * applied_input
+    return steps, [position, velocity]
+
+
+def write_mpc_test(steps, final_state, totals):
+    rows = []
+    for step in steps:
+        values = mbt_floats(step[key] for key in (
+            "position", "velocity", "acceleration", "warm_acceleration", "cold_acceleration",
+        ))
+        rows.append(f'    ({values}, {step["warm_iterations"]}, {step["cold_iterations"]}),')
+    expected_rows = "\n".join(rows)
+    write_mbt("golden_mpc_gen_test.mbt", fr"""
+///|
+test "golden OSQP cart MPC trajectory" {{
+  let simulation = @mpc.simulate()
+  let expected : FixedArray[(FixedArray[Double], Int32, Int32)] = [
+{expected_rows}
+  ]
+  assert_eq(simulation.steps.length(), expected.length())
+  for i, step in simulation.steps {{
+    let (values, warm, cold) = expected[i]
+    check_bits(
+      "MPC step \{{i + 1}}",
+      [step.state.position, step.state.velocity, step.acceleration, step.warm_acceleration, step.cold_acceleration],
+      values,
+    )
+    assert_eq(step.warm_iterations, warm, msg="MPC warm iterations at step \{{i + 1}}")
+    assert_eq(step.cold_iterations, cold, msg="MPC cold iterations at step \{{i + 1}}")
+  }}
+  let final_state = simulation.final_state
+  check_bits("MPC final state", [final_state.position, final_state.velocity], {mbt_floats(final_state)})
+  assert_eq(simulation.warm_iterations, {totals["warm"]})
+  assert_eq(simulation.cold_iterations, {totals["cold"]})
+}}
+""")
+
+
+def gen_mpc():
+    sample = dict(
+        horizon=8, simulation_steps=30, dt=0.25,
+        initial_position=-2.0, initial_velocity=0.0,
+        speed_limit=1.25, acceleration_limit=1.0,
+        position_weight=4.0, velocity_weight=1.0, input_weight=0.25,
+    )
+    settings = dict(adaptive_rho=False, rho=0.5, eps_abs=1e-7, eps_rel=1e-7, check_termination=5)
+    steps, final_state = mpc_osqp_trajectory(sample, settings)
+    totals = {mode: sum(step[f"{mode}_iterations"] for step in steps) for mode in ("warm", "cold")}
+    write_json("solver", "mpc", dict(
+        sample=sample, settings=settings, steps=steps,
+        final_state=dict(zip(("position", "velocity"), final_state)), total_iterations=totals,
+    ))
+    constants = dict(
+        sample, rho=settings["rho"], tolerance=settings["eps_abs"],
+        check_interval=settings["check_termination"],
+    )
+    lines = []
+    for key, value in constants.items():
+        kind, literal = ("Int32", str(value)) if isinstance(value, int) else ("Double", mbt_float(value))
+        lines.append(f"\n///|\nlet {key} : {kind} = {literal}\n")
+    write_mbt("examples/mpc/model/sample_data.mbt", "".join(lines))
+    write_mpc_test(steps, final_state, totals)
+    print(f'  MPC: warm {totals["warm"]}, cold {totals["cold"]} iterations')
+    return 1
+
+
 # ---------------------------------------------------------------- Maros-Meszaros (QPS)
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
@@ -1240,6 +1368,7 @@ def main():
     total += gen_tracking()
     total += gen_lasso()
     total += gen_svm()
+    total += gen_mpc()
     total += gen_quickstart()
     print(f"{total} golden case(s)")
 

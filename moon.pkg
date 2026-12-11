@@ -8,6 +8,7 @@ import {
 import {
   "Quietcatalpa/osqp/csc",
   "Quietcatalpa/osqp/examples/lasso/model" @lasso,
+  "Quietcatalpa/osqp/examples/mpc/model" @mpc,
   "Quietcatalpa/osqp/examples/svm/model" @svm,
   "Quietcatalpa/osqp/examples/tracking/model" @tracking,
   "Quietcatalpa/osqp/qps",

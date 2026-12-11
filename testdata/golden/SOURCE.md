@@ -78,6 +78,24 @@ classifier's weights and bias to the primal solution within `1e-6`.
 [NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md),
 [Cortes and Vapnik's soft-margin formulation](https://link.springer.com/article/10.1007/BF00994018).
 
+## Cart MPC
+
+The cart parameters and constant-acceleration model are synthetic and
+distributed under this project's Apache-2.0 license. `tools/gen_golden.py`
+writes the parameters to `examples/mpc/model/sample_data.mbt` and independently
+assembles the sparse QP with SciPy 1.15.3 (BSD-3-Clause). The C solver in
+OSQP Python 1.1.3 (Apache-2.0) solves each measured-state QP both with and
+without warm starting. The two solvers reuse their factors and receive
+the same bound updates. Only the warm solution advances the trajectory,
+after clamping its first acceleration to the actuator limit.
+
+`solver/mpc.json` records the sample, solver settings, the per-step state,
+the two raw controls, the applied control, both iteration counts, and
+the terminal state and totals. `golden_mpc_gen_test.mbt` checks these results
+bit for bit against the runnable MoonBit simulation.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
+[SciPy license](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+
 ## Maros–Mészáros QPS
 
 `maros_meszaros/maros_meszaros.json` records the seven bundled problems and
