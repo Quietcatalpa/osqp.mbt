@@ -146,6 +146,7 @@ test "invalid data and settings are rejected" {
 }
 
 ///|
+// OSQP Python 1.1.3 setup raises OSQPException(4) (non-convex problem).
 test "a non-convex objective is detected at setup" {
   let p = @csc.CscMatrix::from_dense([[-1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])
@@ -229,6 +230,8 @@ test "matrix updates accept empty selections and write duplicate positions in or
 }
 
 ///|
+// OSQP Python 1.1.3 ext_builtin.update_data_mat returns 1 on the zero pivot
+// (-sigma). MoonBit also rejects a KKT factorisation with the wrong inertia.
 test "a failed matrix refactorisation requires a correction before solving" {
   let p = @csc.CscMatrix::diag(1, 2.0)
   let a = @csc.CscMatrix::zeros(1, 1)

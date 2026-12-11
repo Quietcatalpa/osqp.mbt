@@ -254,18 +254,18 @@ fn validate_data(
   if n <= 0 {
     raise InvalidData("the problem needs at least one variable")
   }
+  if m < 0 {
+    raise InvalidData("A must have a nonnegative row count, got \{m}")
+  }
   if p.m != n {
     raise InvalidData("P must be square, got \{p.m}x\{p.n}")
   }
-  if q.length() != n {
-    raise InvalidData("q has \{q.length()} entries, expected \{n}")
-  }
+  validate_vector_length("q", q, n)
   if a.n != n {
     raise InvalidData("A has \{a.n} columns, expected \{n}")
   }
-  if l.length() != m || u.length() != m {
-    raise InvalidData("l and u need \{m} entries")
-  }
+  validate_vector_length("l", l, m)
+  validate_vector_length("u", u, m)
   for j in 0..<n {
     for k in p.p[j]..<p.p[j + 1] {
       if p.i[k] > j {
@@ -274,13 +274,8 @@ fn validate_data(
         )
       }
       if k > p.p[j] && p.i[k] <= p.i[k - 1] {
-        raise InvalidData("rows of P must be sorted within each column")
+        raise InvalidData("row indices in P column \{j} must strictly increase")
       }
-    }
-  }
-  for j in 0..<m {
-    if l[j] > u[j] {
-      raise InvalidData("l[\{j}] = \{l[j]} > u[\{j}] = \{u[j]}")
     }
   }
 }
@@ -438,7 +433,8 @@ fn set_rho_vec(
 /// Supply valid CSC matrices. For `n > 0` variables, `p` is the `n x n` upper
 /// triangle of symmetric P with strictly increasing row indices within each
 /// column. For `m` constraints, `a` is `m x n`, `q` has `n` entries, and
-/// `l` and `u` have `m` entries each with `l[i] <= u[i]`.
+/// `l` and `u` have `m` entries each with no NaNs and `l[i] <= u[i]`
+/// after clamping.
 ///
 /// Use IEEE negative or positive infinity or the corresponding
 /// `-infty` / `infty` for missing bounds. Lower bounds are clamped at
@@ -458,6 +454,9 @@ pub fn Solver::setup(
   settings~ : Settings = Settings::new(),
 ) -> Solver raise OsqpError {
   validate_data(p, q, a, l, u)
+  let ld = copy_bound(l, lower=true)
+  let ud = copy_bound(u, lower=false)
+  validate_bounds(ld, ud)
   validate_settings(settings)
   let n = p.n
   let m = a.m
@@ -465,9 +464,6 @@ pub fn Solver::setup(
   let pd = p.copy()
   let ad = a.copy()
   let qd = q.copy()
-  // like OSQP's Python interface, infinite bounds become -1e30 / 1e30
-  let ld = FixedArray::makei(m, i => cmax(l[i], -infty))
-  let ud = FixedArray::makei(m, i => cmin(u[i], infty))
   let scaling = if s.scaling > 0 {
     let sc : Scaling = {
       d: FixedArray::make(n, 1.0),

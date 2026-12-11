@@ -193,20 +193,26 @@ fn validate_settings(s : Settings) -> Unit raise OsqpError {
   if !(s.adaptive_rho_fraction > 0.0) {
     raise InvalidSettings("adaptive_rho_fraction must be positive")
   }
-  if s.adaptive_rho_tolerance < 1.0 {
+  if !(s.adaptive_rho_tolerance >= 1.0) {
     raise InvalidSettings("adaptive_rho_tolerance must be >= 1")
   }
   if s.max_iter <= 0 {
     raise InvalidSettings("max_iter must be positive")
   }
-  if s.eps_abs < 0.0 || s.eps_rel < 0.0 {
-    raise InvalidSettings("eps_abs and eps_rel must be >= 0")
+  if !(s.eps_abs >= 0.0) {
+    raise InvalidSettings("eps_abs must be >= 0")
+  }
+  if !(s.eps_rel >= 0.0) {
+    raise InvalidSettings("eps_rel must be >= 0")
   }
   if s.eps_abs == 0.0 && s.eps_rel == 0.0 {
     raise InvalidSettings("eps_abs and eps_rel cannot both be zero")
   }
-  if !(s.eps_prim_inf > 0.0) || !(s.eps_dual_inf > 0.0) {
-    raise InvalidSettings("infeasibility tolerances must be positive")
+  if !(s.eps_prim_inf > 0.0) {
+    raise InvalidSettings("eps_prim_inf must be positive")
+  }
+  if !(s.eps_dual_inf > 0.0) {
+    raise InvalidSettings("eps_dual_inf must be positive")
   }
   if s.check_termination < 0 {
     raise InvalidSettings("check_termination must be >= 0")

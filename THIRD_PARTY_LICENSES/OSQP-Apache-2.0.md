@@ -1,7 +1,9 @@
 # OSQP
 
 OSQP C and the OSQP Python distribution are licensed under Apache-2.0.
-The indexed matrix update follows the C sources in OSQP Python 1.1.3.
+Input validation and indexed matrix updates follow the C sources in
+OSQP Python 1.1.3. Its builtin bindings provide the error codes and exception
+types recorded in the validation tests.
 The C solver in that distribution provides the iteration history, index
 tracking, Lasso and reviewer quick start reference data.
 See the shared license text in [LICENSE](../LICENSE) and the attribution in

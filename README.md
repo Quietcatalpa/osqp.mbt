@@ -373,6 +373,45 @@ A solve that skips polishing can retain the previous polishing status.
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, ap, ai, dense~, aggressive~)` | sparse LDLᵀ factorisation and fill-reducing ordering |
 | `@cli.run(argv, read_file)` | return the CLI report, including the solution vector when `--show-x` is supplied |
 
+### Error handling
+
+Solver calls raise `OsqpError`. `InvalidData` and `InvalidSettings` carry a
+message naming the offending input. The CLI prints that message for setup
+errors. Infeasibility and iteration limits are reported through `info.status`.
+
+| Call | Checks that raise `InvalidData` |
+|---|---|
+| `setup` | At least one variable, a nonnegative number of constraints, a square P, A with the same number of columns as P, `q` with one entry per variable, and `l` and `u` with one entry per constraint. P must store only its upper triangle with strictly increasing row indices in each column. Each bound must be a number or infinity, and the clamped lower bound must be at most the clamped upper bound. |
+| `warm_start` | A supplied `x` has one entry per variable and a supplied `y` has one entry per constraint. Both lengths are checked before changing the iterates or enabling warm starting. |
+| `update_data_vec` | A supplied `q` has one entry per variable, and each supplied bound has one entry per constraint with no NaNs. After clamping and scaling, each lower bound must be at most its paired upper bound, including when the other bound comes from the solver's current data. Validation occurs before changing data or solve status. |
+| `update_data_mat` | For each matrix, a full replacement has exactly as many values as stored entries. An indexed replacement supplies values and indices together, with equal lengths, at most as many indices as stored entries, and each zero-based index in range. Both matrices are checked before either is changed. |
+
+Use a checked CSC constructor for raw input. `CscMatrix::new` raises
+`CscError` for negative dimensions, incompatible array lengths, column
+pointers that start away from zero or decrease, and row indices outside the
+matrix or repeated within a column. Raw arrays passed to `CscMatrix::unchecked`
+must already meet those requirements. Keep a borrowed sparsity pattern fixed.
+
+| Check at `setup` | Required range |
+|---|---|
+| `rho`, `sigma`, `adaptive_rho_fraction`, `max_iter`, `eps_prim_inf`, `eps_dual_inf`, `delta` | Greater than zero |
+| `alpha` | Strictly between zero and two |
+| `adaptive_rho_tolerance` | At least one |
+| `scaling`, `adaptive_rho_interval`, `check_termination`, `polish_refine_iter` | Nonnegative |
+| `eps_abs`, `eps_rel` | Both nonnegative and at least one positive |
+
+Settings outside these ranges raise `InvalidSettings`, including NaN for
+floating-point settings. `update_rho` also requires a positive `rho`.
+MoonBit types enforce the Boolean switches and supported `AdaptiveRho` modes.
+The API takes actual matrices and vectors and derives the problem dimensions
+from them. Backend selection, profiling, time limits and conjugate-gradient
+settings belong to the C interface.
+
+Setup raises `NonConvexProblem` if KKT factorisation fails. A failed
+refactorisation during a matrix, bound or rho update also raises
+`NonConvexProblem`. The invalid factors must be restored by a successful
+update before solving again.
+
 ### Example APIs
 
 | Call | What it does |
@@ -406,7 +445,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 127 tests, including 79 generated reference tests.
+`*golden*_test.mbt` files. The suite has 188 tests, including 79 generated reference tests.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -414,6 +453,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
+| Input validation | OSQP 1.1.3 Python setup exceptions and builtin update return codes | expected error variants and messages, with checks for unchanged solver state after rejected inputs |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
 | QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc and JS. The table below compares objectives with the published optima. |
 | Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts normalize CRLF to LF on both sides before comparing the full CLI report with the captured output. |
@@ -534,7 +574,7 @@ the review of every component are the author's.
 * OSQP v1.0.0, https://github.com/osqp/osqp — Apache-2.0. B. Stellato, G. Banjac, P. Goulart,
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
-* OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
+* OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for input validation and indexed matrix updates,
   and its C solver generates golden results including the iteration history, index tracking, Lasso, SVM and reviewer cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).

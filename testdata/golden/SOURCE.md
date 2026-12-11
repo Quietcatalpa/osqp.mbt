@@ -1,5 +1,16 @@
 # OSQP golden data
 
+## Input-validation comparisons
+
+The synthetic cases in [validation_test.mbt](../../validation_test.mbt) use
+the C validation paths in `codegen/codegen_src/src/auxil.c` and `osqp_api.c`
+from OSQP Python 1.1.3. Test comments record exceptions observed in public
+`setup` and the builtin constructor, and integer codes returned by builtin
+update methods. The high-level Python wrapper discards the update codes.
+These tests use handwritten inputs and assertions.
+[OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
+[Apache-2.0 and attribution](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).
+
 ## Indexed matrix updates
 
 The `update_*` cases in `solver/solver.json` and `golden_solver_gen_test.mbt`

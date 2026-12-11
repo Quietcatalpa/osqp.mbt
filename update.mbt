@@ -7,27 +7,21 @@
 /// length checks pass, the solver scales the supplied iterates if scaling
 /// is enabled and recomputes its internal `z = A x` when `x` was supplied.
 ///
-/// The solver enables warm starting before validating lengths. It checks and
-/// copies `x` before checking `y`. An invalid `y` can therefore leave an
-/// already copied `x` in original units, with the old `y` and `z`.
+/// Both lengths are checked before enabling warm starting or changing iterates.
 pub fn Solver::warm_start(
   self : Solver,
   x? : FixedArray[Double],
   y? : FixedArray[Double],
 ) -> Unit raise OsqpError {
+  validate_optional_vector_length("x", x, self.n)
+  validate_optional_vector_length("y", y, self.m)
   self.settings.warm_starting = true
   if x is Some(xs) {
-    if xs.length() != self.n {
-      raise InvalidData("x has \{xs.length()} entries, expected \{self.n}")
-    }
     for i in 0..<self.n {
       self.x[i] = xs[i]
     }
   }
   if y is Some(ys) {
-    if ys.length() != self.m {
-      raise InvalidData("y has \{ys.length()} entries, expected \{self.m}")
-    }
     for i in 0..<self.m {
       self.y[i] = ys[i]
     }
@@ -64,76 +58,30 @@ fn Solver::reset_info(self : Solver) -> Unit {
 /// vectors keep their values. Use IEEE infinities or `-infty` / `infty`
 /// for missing lower or upper bounds.
 ///
-/// The solver sets `info.status` to `Unsolved` and clears `info.rho_updates`
-/// before validation. It checks the bounds after clamping and scaling, then
-/// installs them before checking the length of `q`. If per-constraint rho
-/// is enabled, a change of constraint type triggers a KKT refactorisation.
-/// A refactorisation failure leaves the new bounds and rho data in place and
-/// the KKT factors invalid. An invalid `q` length can leave valid new bounds
-/// and their KKT updates in place.
+/// The solver validates lengths and rejects NaN bounds before installation.
+/// It checks the order of the bounds after clamping and scaling.
+/// A change of constraint type triggers a KKT refactorisation when
+/// per-constraint rho is enabled. A refactorisation failure leaves the new
+/// bounds and rho data in place and the KKT factors invalid.
 pub fn Solver::update_data_vec(
   self : Solver,
   q? : FixedArray[Double],
   l? : FixedArray[Double],
   u? : FixedArray[Double],
 ) -> Unit raise OsqpError {
+  validate_optional_vector_length("l", l, self.m)
+  validate_optional_vector_length("u", u, self.m)
+  validate_optional_vector_length("q", q, self.n)
+  let ok = if l is Some(_) || u is Some(_) {
+    self.update_bounds(l, u)
+  } else {
+    true
+  }
   self.reset_info()
-  if l is Some(_) || u is Some(_) {
-    let l_new = match l {
-      Some(v) => {
-        if v.length() != self.m {
-          raise InvalidData("l has \{v.length()} entries, expected \{self.m}")
-        }
-        FixedArray::makei(self.m, i => cmax(v[i], -infty))
-      }
-      None => self.l.copy()
-    }
-    let u_new = match u {
-      Some(v) => {
-        if v.length() != self.m {
-          raise InvalidData("u has \{v.length()} entries, expected \{self.m}")
-        }
-        FixedArray::makei(self.m, i => cmin(v[i], infty))
-      }
-      None => self.u.copy()
-    }
-    if self.scaling is Some(sc) {
-      if l is Some(_) {
-        for i in 0..<self.m {
-          l_new[i] = l_new[i] * sc.e[i]
-        }
-      }
-      if u is Some(_) {
-        for i in 0..<self.m {
-          u_new[i] = u_new[i] * sc.e[i]
-        }
-      }
-    }
-    for i in 0..<self.m {
-      if l_new[i] > u_new[i] {
-        raise InvalidData("l[\{i}] > u[\{i}]")
-      }
-    }
-    self.l = l_new
-    self.u = u_new
-    if self.settings.rho_is_vec {
-      let changed = set_rho_vec(
-        self.settings,
-        self.l,
-        self.u,
-        self.constr_type,
-        self.rho_vec,
-        self.rho_inv_vec,
-      )
-      if changed && !self.kkt.update_rho(Some(self.rho_vec), self.settings.rho) {
-        raise NonConvexProblem
-      }
-    }
+  if !ok {
+    raise NonConvexProblem
   }
   if q is Some(qv) {
-    if qv.length() != self.n {
-      raise InvalidData("q has \{qv.length()} entries, expected \{self.n}")
-    }
     for i in 0..<self.n {
       self.q[i] = qv[i]
     }
@@ -146,6 +94,49 @@ pub fn Solver::update_data_vec(
       }
     }
   }
+}
+
+///|
+fn Solver::update_bounds(
+  self : Solver,
+  l : FixedArray[Double]?,
+  u : FixedArray[Double]?,
+) -> Bool raise OsqpError {
+  let l_new = match l {
+    Some(v) => copy_bound(v, lower=true)
+    None => self.l
+  }
+  let u_new = match u {
+    Some(v) => copy_bound(v, lower=false)
+    None => self.u
+  }
+  if self.scaling is Some(sc) {
+    if l is Some(_) {
+      for i in 0..<self.m {
+        l_new[i] = l_new[i] * sc.e[i]
+      }
+    }
+    if u is Some(_) {
+      for i in 0..<self.m {
+        u_new[i] = u_new[i] * sc.e[i]
+      }
+    }
+  }
+  validate_bounds(l_new, u_new)
+  self.l = l_new
+  self.u = u_new
+  if !self.settings.rho_is_vec {
+    return true
+  }
+  let changed = set_rho_vec(
+    self.settings,
+    l_new,
+    u_new,
+    self.constr_type,
+    self.rho_vec,
+    self.rho_inv_vec,
+  )
+  !changed || self.kkt.update_rho(Some(self.rho_vec), self.settings.rho)
 }
 
 ///|
@@ -173,12 +164,18 @@ fn validate_matrix_update(
         }
       }
     }
-    (Some(v), None) =>
-      if v.length() != nnz {
+    (Some(v), None) => {
+      if v.length() > nnz {
         raise InvalidData(
           "\{name} has \{nnz} stored entries, got \{v.length()}",
         )
       }
+      if v.length() < nnz {
+        raise InvalidData(
+          "partial \{name} update needs indices (got \{v.length()} of \{nnz} values)",
+        )
+      }
+    }
     (None, Some(_)) => raise InvalidData("\{name} indices require new values")
     (None, None) => ()
   }
