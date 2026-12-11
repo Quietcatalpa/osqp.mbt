@@ -529,6 +529,15 @@ Compare the 36 JSON files under `testdata/golden/`, the ten generated test files
 Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
 if needed.
 
+### Coverage
+
+Measure line coverage on the core library packages with:
+
+```bash
+moon test --enable-coverage --frozen
+moon coverage analyze --frozen
+```
+
 ### Maros–Mészáros results
 
 All seven cases use `eps_abs = eps_rel = 1e-6`, polishing enabled, and

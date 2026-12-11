@@ -299,3 +299,138 @@ test "vstack, submatrix and is_eq" {
   debug_inspect(i3.to_dense(), content="[[2, 0, 0], [0, 2, 0], [0, 0, 2]]")
   inspect(@csc.CscMatrix::zeros(2, 3).nnz(), content="0")
 }
+
+///|
+test "constructors reject negative dimensions, bad pointers and bad triplets" {
+  let neg_dim = try {
+    ignore(@csc.CscMatrix::new(-1, 1, [0, 0], [], []))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(neg_dim, content="LengthMismatch")
+  let bad_p0 = try {
+    ignore(@csc.CscMatrix::new(1, 1, [1, 1], [], []))
+    "ok"
+  } catch {
+    BadColumnPointers(_) => "BadColumnPointers"
+    _ => "other"
+  }
+  inspect(bad_p0, content="BadColumnPointers")
+  let bad_i_len = try {
+    ignore(@csc.CscMatrix::new(2, 1, [0, 1], [], [1.0]))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(bad_i_len, content="LengthMismatch")
+  let bad_x_len = try {
+    ignore(@csc.CscMatrix::new(2, 1, [0, 1], [0], []))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(bad_x_len, content="LengthMismatch")
+  let neg_row = try {
+    ignore(@csc.CscMatrix::new(2, 1, [0, 1], [-1], [1.0]))
+    "ok"
+  } catch {
+    BadRowIndex(_) => "BadRowIndex"
+    _ => "other"
+  }
+  inspect(neg_row, content="BadRowIndex")
+  let triplet_len = try {
+    ignore(@csc.CscMatrix::from_triplets(2, 2, [0], [0, 1], [1.0]))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(triplet_len, content="LengthMismatch")
+  let triplet_oob = try {
+    ignore(@csc.CscMatrix::from_triplets(2, 2, [0], [2], [1.0]))
+    "ok"
+  } catch {
+    BadRowIndex(_) => "BadRowIndex"
+    _ => "other"
+  }
+  inspect(triplet_oob, content="BadRowIndex")
+  let dense_ragged = try {
+    ignore(@csc.CscMatrix::from_dense([[1.0, 2.0], [3.0]]))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(dense_ragged, content="LengthMismatch")
+  let vstack_mismatch = try {
+    ignore(@csc.CscMatrix::zeros(1, 2).vstack(@csc.CscMatrix::zeros(1, 3)))
+    "ok"
+  } catch {
+    LengthMismatch(_) => "LengthMismatch"
+    _ => "other"
+  }
+  inspect(vstack_mismatch, content="LengthMismatch")
+}
+
+///|
+test "empty matrices, equality mismatches, submatrix and update_values" {
+  let empty = @csc.CscMatrix::new(0, 0, [0], [], [])
+  inspect(empty.nnz(), content="0")
+  inspect(@csc.CscMatrix::from_dense([]).n, content="0")
+  inspect(@csc.CscMatrix::diag(0, 1.0).nnz(), content="0")
+  let z = @csc.CscMatrix::zeros(2, 3)
+  let zt = z.transpose()
+  inspect("\{zt.m}x\{zt.n}:\{zt.nnz()}", content="3x2:0")
+  let y : FixedArray[Double] = [1.0, 2.0]
+  z.axpy([1.0, 2.0, 3.0], y, 1.0, 1.0)
+  debug_inspect(y, content="<FixedArray: [1, 2]>")
+  let yt : FixedArray[Double] = [3.0, 4.0, 5.0]
+  z.atxpy([1.0, 2.0], yt, 1.0, 1.0)
+  debug_inspect(yt, content="<FixedArray: [3, 4, 5]>")
+  let z2 = @csc.CscMatrix::zeros(2, 2)
+  let ys : FixedArray[Double] = [2.0, 3.0]
+  z2.axpy_sym_triu([1.0, 1.0], ys, 1.0, 1.0)
+  debug_inspect(ys, content="<FixedArray: [2, 3]>")
+  let a = @csc.CscMatrix::from_dense([[1.0, 0.0], [0.0, 2.0]])
+  assert_false(a.is_eq(@csc.CscMatrix::from_dense([[1.0, 0.0]]), 0.0))
+  assert_false(
+    a.is_eq(@csc.CscMatrix::from_dense([[1.0, 1.0], [0.0, 2.0]]), 0.0),
+  )
+  assert_false(
+    a.is_eq(@csc.CscMatrix::from_dense([[0.0, 0.0], [1.0, 2.0]]), 0.0),
+  )
+  let sub_empty = a.submatrix_by_rows([false, false])
+  inspect("\{sub_empty.m}x\{sub_empty.n}", content="0x2")
+  let u = a.copy()
+  u.update_values([5.0, 6.0])
+  debug_inspect(u.to_dense(), content="[[5, 0], [0, 6]]")
+}
+
+///|
+test "symperm skips lower triangle and atxpy handles special alpha values" {
+  let full = @csc.CscMatrix::from_dense([
+    [4.0, 1.0, 0.0],
+    [99.0, 5.0, 2.0],
+    [99.0, 99.0, 6.0],
+  ])
+  let pinv = @csc.invert_permutation([2, 0, 1])
+  let permuted = full.symperm(pinv)
+  assert_true(permuted.is_triu())
+  let expected = full.triu().symperm(pinv)
+  assert_true(permuted.is_eq(expected, 0.0))
+  let a = @csc.CscMatrix::from_dense([[1.0, 2.0], [3.0, 4.0]])
+  let x : FixedArray[Double] = [2.0, -1.0]
+  let y0 : FixedArray[Double] = [5.0, 6.0]
+  a.atxpy(x, y0, 0.0, 1.0)
+  debug_inspect(y0, content="<FixedArray: [5, 6]>")
+  let y1 : FixedArray[Double] = [0.0, 0.0]
+  a.atxpy(x, y1, 1.0, 0.0)
+  debug_inspect(y1, content="<FixedArray: [-1, 0]>")
+  let ym1 : FixedArray[Double] = [0.0, 0.0]
+  a.atxpy(x, ym1, -1.0, 0.0)
+  debug_inspect(ym1, content="<FixedArray: [1, 0]>")
+}

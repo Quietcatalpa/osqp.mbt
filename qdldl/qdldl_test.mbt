@@ -84,3 +84,95 @@ test "refactor reuses the symbolic analysis" {
   }
   inspect(r, content="PatternChanged")
 }
+
+///|
+test "empty matrix, nnz_l, zero pivot at k > 0, and shared tree path" {
+  inspect(@qdldl.etree(0, [0], [], [], [], []), content="0")
+  let empty = @qdldl.LdlFactorization::new(@csc.CscMatrix::zeros(0, 0))
+  inspect(empty.positive_pivots(), content="0")
+  inspect(empty.nnz_l(), content="0")
+  let empty_x : FixedArray[Double] = []
+  empty.solve_in_place(empty_x)
+
+  let empty_col = @csc.CscMatrix::new(2, 2, [0, 1, 1], [0], [1.0])
+  let r_empty_col = try {
+    ignore(@qdldl.LdlFactorization::new(empty_col))
+    "factored"
+  } catch {
+    NotUpperTriangular => "NotUpperTriangular"
+    _ => "other"
+  }
+  inspect(r_empty_col, content="NotUpperTriangular")
+
+  // Singular 2x2: d[0] = 1, d[1] = 0
+  let singular = @csc.CscMatrix::new(2, 2, [0, 1, 3], [0, 0, 1], [1.0, 1.0, 1.0])
+  let r_zero_k = try {
+    ignore(@qdldl.LdlFactorization::new(singular))
+    "factored"
+  } catch {
+    ZeroPivot => "ZeroPivot"
+    _ => "other"
+  }
+  inspect(r_zero_k, content="ZeroPivot")
+
+  // 4x4 SPD where column 3 entries (0, 1) merge at common ancestor 2.
+  let shared = @csc.CscMatrix::new(
+    4,
+    4,
+    [0, 1, 2, 5, 8],
+    [0, 1, 0, 1, 2, 0, 1, 3],
+    [4.0, 4.0, 1.0, 1.0, 4.0, 1.0, 1.0, 4.0],
+  )
+  let f = @qdldl.LdlFactorization::new(shared)
+  inspect(f.positive_pivots(), content="4")
+  inspect(f.nnz_l(), content="5")
+}
+
+///|
+test "refactor detects all pattern changes and zero pivots" {
+  let a = @csc.CscMatrix::new(3, 3, [0, 1, 2, 4], [0, 1, 0, 2], [
+    2.0, 2.0, 1.0, 2.0,
+  ])
+  let f = @qdldl.LdlFactorization::new(a)
+  let diff_dim = try {
+    f.refactor(@csc.CscMatrix::diag(2, 1.0))
+    "ok"
+  } catch {
+    PatternChanged => "PatternChanged"
+    _ => "other"
+  }
+  inspect(diff_dim, content="PatternChanged")
+  let b_p = @csc.CscMatrix::new(3, 3, [0, 1, 3, 4], [0, 0, 1, 2], [
+    2.0, 1.0, 2.0, 2.0,
+  ])
+  let diff_p = try {
+    f.refactor(b_p)
+    "ok"
+  } catch {
+    PatternChanged => "PatternChanged"
+    _ => "other"
+  }
+  inspect(diff_p, content="PatternChanged")
+  let b_i = @csc.CscMatrix::new(3, 3, [0, 1, 2, 4], [0, 1, 1, 2], [
+    2.0, 2.0, 1.0, 2.0,
+  ])
+  let diff_i = try {
+    f.refactor(b_i)
+    "ok"
+  } catch {
+    PatternChanged => "PatternChanged"
+    _ => "other"
+  }
+  inspect(diff_i, content="PatternChanged")
+  let b_zero = @csc.CscMatrix::new(3, 3, [0, 1, 2, 4], [0, 1, 0, 2], [
+    0.0, 2.0, 1.0, 2.0,
+  ])
+  let zero_piv = try {
+    f.refactor(b_zero)
+    "ok"
+  } catch {
+    ZeroPivot => "ZeroPivot"
+    _ => "other"
+  }
+  inspect(zero_piv, content="ZeroPivot")
+}

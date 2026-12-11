@@ -269,3 +269,105 @@ test "column markers and quadratic lookups keep error priority" {
     assert_eq(error, Some(expected))
   }
 }
+
+///|
+test "OBJSENSE, unnamed RHS/RANGES/BOUNDS, PL, and swapped QUADOBJ indices" {
+  let text =
+    #|NAME NOSET
+    #|OBJSENSE
+    #| MIN
+    #|ROWS
+    #| N cost
+    #| L c1
+    #| G c2
+    #|COLUMNS
+    #| x cost 1.0 c1 1.0
+    #| y cost 2.0 c2 1.0
+    #| z cost 0.0
+    #|RHS
+    #| cost -3.0 c1 5.0
+    #| c2 2.0
+    #|RANGES
+    #| c1 1.5
+    #|BOUNDS
+    #| LO x -5.0
+    #| UP x -1.0
+    #| UP y 4.0
+    #| PL y
+    #| FR z
+    #|QUADOBJ
+    #| y x 1.5
+    #|ENDATA
+  let p = @qps.parse(text)
+  inspect(p.c0, content="3")
+  assert_eq(p.cl, [3.5, 2.0])
+  assert_eq(p.cu, [5.0, @double.infinity])
+  assert_eq(p.lb, [-5.0, 0.0, @double.neg_infinity])
+  assert_eq(p.ub, [-1.0, @double.infinity, @double.infinity])
+  debug_inspect(p.p.to_dense(), content="[[0, 1.5, 0], [0, 0, 0], [0, 0, 0]]")
+}
+
+///|
+test "section, row, column, RHS, bound and quadratic errors" {
+  let inputs : Array[(String, @qps.QpsError)] = [
+    ("FOOBAR", Syntax(line=1, message="unknown section FOOBAR")),
+    (" indented", Syntax(line=1, message="data outside a section")),
+    ("NAME X\n indented", Syntax(line=2, message="data outside a section")),
+    (
+      "OBJSENSE\n MAX",
+      Unsupported(line=2, message="maximisation is not supported"),
+    ),
+    (
+      "OBJSENSE\n MAXIMIZE",
+      Unsupported(line=2, message="maximisation is not supported"),
+    ),
+    ("ROWS\n N", Syntax(line=2, message="ROWS lines need a type and a name")),
+    ("ROWS\n Z r1", Syntax(line=2, message="unknown row type Z")),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj",
+      Syntax(line=4, message="COLUMNS lines have 3 or 5 fields"),
+    ),
+    ("ROWS\n N obj\nRHS\n rhs missing 1.0", UnknownName(line=4, name="missing")),
+    (
+      "ROWS\n N obj\nRANGES\n rng missing 1.0",
+      UnknownName(line=4, name="missing"),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nBOUNDS\n UP bnd",
+      Syntax(line=6, message="bound UP needs a column and a value"),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nBOUNDS\n FR",
+      Syntax(line=6, message="bound FR needs a column"),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nBOUNDS\n UI bnd x 5",
+      Unsupported(
+        line=6,
+        message="bound type UI (integer/binary) is not supported",
+      ),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nBOUNDS\n LO bnd missing 1",
+      UnknownName(line=6, name="missing"),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nQUADOBJ\n x x",
+      Syntax(line=6, message="QUADOBJ lines have 3 fields"),
+    ),
+    (
+      "ROWS\n N obj\nCOLUMNS\n x obj 1\nQUADOBJ\n missing x 1",
+      UnknownName(line=6, name="missing"),
+    ),
+  ]
+  for input in inputs {
+    let (text, expected) = input
+    let error : @qps.QpsError? = try {
+      ignore(@qps.parse(text))
+      None
+    } catch {
+      err => Some(err)
+    }
+    assert_eq(error, Some(expected))
+  }
+}

@@ -143,3 +143,61 @@ test "dense threshold can be changed" {
   inspect(p1[n - 1], content="39")
   inspect(p2[n - 1], content="39")
 }
+
+///|
+test "valid and order check all dimension and pointer guards" {
+  inspect(@amd.valid(0, 0, [0], []), content="0")
+  inspect(@amd.valid(2, -1, [0], []), content="-2")
+  inspect(@amd.valid(2, 1, [1, 1], []), content="-2")
+  inspect(@amd.valid(2, 1, [0, -1], []), content="-2")
+  inspect(@amd.valid(2, 1, [0, 1], [-1]), content="-2")
+  let bad_orders : Array[() -> FixedArray[Int32] raise @amd.AmdError] = [
+    () => @amd.order(-1, [0], []),
+    () => @amd.order(2, [0, 1], []),
+    () => @amd.order(1, [0, -1], []),
+    () => @amd.order(2, [0, 1, 2], [0]),
+    () => @amd.order(2, [0, 1, 2], [-1, 1]),
+  ]
+  for call in bad_orders {
+    let rejected = try {
+      ignore(call())
+      false
+    } catch {
+      InvalidMatrix(_) => true
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+test "isolated nodes, multiple dense rows and larger grid compression" {
+  // Nodes 0 and 4 are isolated (degree 0), nodes 1-2-3 form a small component.
+  let iso = @amd.order(5, [0, 0, 1, 2, 4, 4], [1, 2, 2, 3])
+  assert_true(is_permutation(iso, 5))
+
+  // Two dense hubs (degree 24 > max(16, 0) = 16) on a 25-node graph.
+  let n = 25
+  let ap = FixedArray::make(n + 1, 0)
+  let ai : Array[Int32] = []
+  for j in 0..<n {
+    if j < 23 {
+      if j > 0 {
+        ai.push(j - 1)
+      }
+      ai.push(j)
+    } else {
+      for r in 0..<=j {
+        ai.push(r)
+      }
+    }
+    ap[j + 1] = ai.length()
+  }
+  let dense_perm = @amd.order(n, ap, FixedArray::from_array(ai), dense=0.0)
+  assert_true(is_permutation(dense_perm, n))
+  assert_true(dense_perm[23] >= 23 && dense_perm[24] >= 23)
+
+  // Larger 24x24 grid exercises quotient-graph fill and iw compression.
+  let (gn, gap, gai) = grid_upper(24)
+  let gperm = @amd.order(gn, gap, gai)
+  assert_true(is_permutation(gperm, gn))
+}

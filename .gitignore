@@ -1,6 +1,8 @@
 .DS_Store
 _build/
 target/
+coverage/
+*.coverage
 .mooncakes/
 .moonagent/
 __pycache__/

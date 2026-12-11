@@ -29,6 +29,16 @@ fn read(path : String) -> String raise {
     "NAME X\nROWS\n N obj\nCOLUMNS\n    a obj oops\nENDATA\n"
   } else if path == "nonconvex.qps" {
     "NAME NC\nROWS\n N obj\n G c\nCOLUMNS\n    a c 1.0\nRHS\n    rhs c 1.0\nQUADOBJ\n    a a -1.0\nENDATA\n"
+  } else if path == "unknown.qps" {
+    "NAME U\nROWS\n N obj\nCOLUMNS\n    a nowhere 1.0\nENDATA\n"
+  } else if path == "unsupported.qps" {
+    "NAME S\nOBJSENSE\n MAX\nENDATA\n"
+  } else if path == "empty.qps" {
+    "NAME E\nENDATA\n"
+  } else if path == "infeasible.qps" {
+    "NAME INF\nROWS\n N obj\n G c1\n L c2\nCOLUMNS\n    x c1 1.0 c2 1.0\nRHS\n    rhs c1 2.0 c2 1.0\nQUADOBJ\n    x x 2.0\nENDATA\n"
+  } else if path == "unconstrained.qps" {
+    "NAME FREE\nROWS\n N obj\nCOLUMNS\n    x obj 0.0\nRHS\n    rhs obj -9.999999\nBOUNDS\n FR bnd x\nQUADOBJ\n    x x 2.0\nENDATA\n"
   } else {
     fail("no such file")
   }
@@ -170,4 +180,43 @@ test "show x prints the entire report using the last max-iter value" {
       #|
     ),
   )
+}
+
+///|
+test "parse, data, settings and option errors are reported" {
+  assert_eq(
+    run(["HS21.QPS", "--rho", "abc"]),
+    "error: --rho needs a number, got \"abc\"",
+  )
+  assert_eq(run(["HS21.QPS", "--eps", "-1"]), "error: eps_abs must be >= 0")
+  assert_eq(run(["unknown.qps"]), "error: unknown.qps:5: unknown name nowhere")
+  assert_eq(
+    run(["unsupported.qps"]),
+    "error: unsupported.qps:3: maximisation is not supported",
+  )
+  assert_eq(
+    run(["empty.qps"]),
+    "error: the problem needs at least one variable",
+  )
+}
+
+///|
+test "no-scaling, rho, no-active-set polish, rounding carry and infeasible report" {
+  inspect(
+    run([
+      "unconstrained.qps", "--polish", "--eps", "1e-6", "--no-scaling", "--rho",
+      "0.5",
+    ]),
+    content=(
+      #|problem     FREE (1 variable, 0 constraints)
+      #|status      solved
+      #|iterations  25 (rho updated 0 times, no active set to polish)
+      #|objective   1.00000e+01
+      #|residuals   primal 0, dual 0
+      #|
+    ),
+  )
+  let inf_report = run(["infeasible.qps"])
+  assert_true(inf_report.contains("status      primal infeasible"))
+  assert_false(inf_report.contains("objective"))
 }
