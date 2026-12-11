@@ -546,6 +546,63 @@ test "golden osqp {name}" {{
     return len(body)
 
 
+def gen_iteration_history():
+    import osqp
+
+    problems = {name: problem for name, problem, _, _ in solver_cases()}
+    cases = [
+        ("docs_example", [5, 10, 15, 20, 25],
+         dict(check_termination=5, adaptive_rho=0)),
+        ("random_qp_5x8", [7, 14, 21, 28, 31],
+         dict(check_termination=7, scaling=0, adaptive_rho=1, adaptive_rho_interval=6,
+              adaptive_rho_tolerance=1.5, eps_abs=1e-8, eps_rel=1e-8)),
+    ]
+    body = []
+    payload = {}
+    for name, checkpoints, options in cases:
+        P, q, A, l, u = problems[name]
+        settings = dict(options, polishing=False, max_iter=checkpoints[-1])
+        records = []
+        expected = []
+        for k in checkpoints:
+            model = osqp.OSQP()
+            model.setup(P.copy(), q, A.copy(), l, u, verbose=False,
+                        **dict(settings, max_iter=k))
+            info = model.solve().info
+            if info.iter != k:
+                raise ValueError(f"{name}: expected iteration {k}, got {info.iter}")
+            # The adaptive case samples outside rho update iterations, so
+            # the live C setting is still the rho seen at the checkpoint.
+            rho = model._solver.get_settings().rho
+            values = nanify([info.prim_res, info.dual_res, info.duality_gap, rho])
+            prim_res, dual_res, gap, rho = values
+            records.append(dict(iter=k, prim_res=prim_res, dual_res=dual_res,
+                                duality_gap=gap, rho=rho))
+            expected.append(f"    ({k}, {mbt_floats(values)}),")
+        payload[name] = dict(settings=settings, checkpoints=records)
+        checks = "\n".join(expected)
+        body.append(f"""
+///|
+test "golden osqp iteration history {name}" {{
+{settings_code(settings)}
+  s.record_history = true
+  let p = {csc_code(P, P.shape[0], P.shape[1])}
+  let a = {csc_code(A, A.shape[0], A.shape[1])}
+  let solver = @osqp.Solver::setup(p, {mbt_floats(q)}, a, {mbt_floats(l)}, {mbt_floats(u)}, settings=s)
+  solver.solve()
+  check_iteration_history(solver, [
+{checks}
+  ])
+}}
+""")
+    write_json("solver", "iteration_history", payload)
+    path = ROOT / "golden_iteration_history_gen_test.mbt"
+    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
+    print("wrote", path.relative_to(ROOT))
+    print(f"  iteration history: {sum(len(ks) for _, ks, _ in cases)} checkpoints")
+    return len(body)
+
+
 # ---------------------------------------------------------------- Maros-Meszaros (QPS)
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
@@ -705,6 +762,7 @@ def main():
     total = gen_qdldl()
     total += gen_amd()
     total += gen_solver()
+    total += gen_iteration_history()
     total += gen_qps()
     print(f"{total} golden case(s)")
 

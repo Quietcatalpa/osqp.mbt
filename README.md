@@ -62,6 +62,41 @@ solved after 50 iterations, objective 1.9533858219602305
 x = 0.2996658497486443, 0.7003338824690873
 ```
 
+### Iteration history
+
+Use the same `p` and `a` to print the convergence history. Each line shows
+the iteration, primal residual, dual residual, current base ρ and duality gap.
+
+```moonbit
+let settings = @osqp.Settings::new()
+settings.record_history = true
+settings.check_termination = 5
+let solver = @osqp.Solver::setup(
+  p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7], settings~,
+)
+solver.solve()
+if solver.info.iteration_history is Some(history) {
+  for point in history {
+    println("\{point.iter}  \{point.prim_res}  \{point.dual_res}  \{point.rho}  \{point.duality_gap}")
+  }
+}
+```
+
+```
+5  1.4423685058986986  25.93248132975288  0.1  -26.061360761617074
+10  0.22588166599056195  2.016505906873064  0.1  2.6864013621784735
+15  0.02647682633715484  0.15680298272210047  0.1  -0.21817487804987173
+20  0.002495428317951858  0.012192944201184566  0.1  0.01881556343001822
+25  0.0016043136182657125  0.0009481181311084053  0.1  -0.0012160808764325457
+```
+
+History is off by default. Each solve with history enabled starts a new array
+and records one point per iteration checked for termination, including a final
+check outside the regular interval or with `check_termination = 0`. If
+polishing succeeds, an additional entry with `polished = true` records the
+refined result at the same iteration. The last entry matches the final
+iteration, residuals and gap in `info`.
+
 ### Command line (QPS files)
 
 ```bash
@@ -112,6 +147,7 @@ primal infeasible, with a certificate. Two frontier points are checked against S
 | `solver.update_data_mat(px=, px_idx=, ax=, ax_idx=)` | update P and/or A values in original units on the existing sparsity pattern |
 | `solver.update_rho(rho)` | change the ADMM step size |
 | `Settings::new()` + fields | `eps_abs`, `eps_rel`, `max_iter`, `polishing`, `scaling`, `rho`, `alpha`, `adaptive_rho`, ... (OSQP 1.x defaults) |
+| `settings.record_history`, `info.iteration_history` | opt in to an `Array[IterationInfo]` for the latest solve (`None` by default) |
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible(Inaccurate)`, `DualInfeasible(Inaccurate)`, `MaxIterReached`, `NonConvex` |
 | `@qps.parse(text)`, `.to_osqp()` | read a QPS file (Maros-Meszaros format) |
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
@@ -146,7 +182,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 103 tests, including 70 golden cases.
+`*golden*_test.mbt` files. The suite has 107 tests, including 72 golden cases.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -154,6 +190,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
+| Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
 | QPS reader + solver | 7 Maros-Meszaros problems (HS21, HS35, HS35MOD, HS51, HS52, HS268, QPTEST) | data equal an independent Python reader; solves bit for bit; objectives match the **published optima** |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 
@@ -215,7 +252,8 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
-  and its C solver generates the golden results. [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
+  and its C solver generates the golden results, including the iteration history checkpoints.
+  [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
 * AMD (SuiteSparse): P. R. Amestoy, T. A. Davis, I. S. Duff (1996), "An approximate minimum degree

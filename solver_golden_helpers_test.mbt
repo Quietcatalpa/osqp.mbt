@@ -59,3 +59,41 @@ fn check_solve(
   check_bits("prim_inf_cert", solver.solution.prim_inf_cert, prim_cert)
   check_bits("dual_inf_cert", solver.solution.dual_inf_cert, dual_cert)
 }
+
+///|
+fn check_final_iteration(
+  info : @osqp.Info,
+) -> Array[@osqp.IterationInfo] raise Error {
+  guard info.iteration_history is Some(history) else {
+    fail("expected iteration history")
+  }
+  assert_true(history.length() > 0)
+  let last = history[history.length() - 1]
+  assert_eq(last.iter, info.iter)
+  check_bits(
+    "final iteration",
+    [last.prim_res, last.dual_res, last.duality_gap],
+    [info.prim_res, info.dual_res, info.duality_gap],
+  )
+  history
+}
+
+///|
+fn check_iteration_history(
+  solver : @osqp.Solver,
+  expected : FixedArray[(Int32, FixedArray[Double])],
+) -> Unit raise Error {
+  let history = check_final_iteration(solver.info)
+  assert_eq(history.length(), expected.length())
+  for i in 0..<history.length() {
+    let point = history[i]
+    let (iter, values) = expected[i]
+    assert_eq(point.iter, iter)
+    assert_false(point.polished)
+    check_bits(
+      "iteration \{iter}",
+      [point.prim_res, point.dual_res, point.duality_gap, point.rho],
+      values,
+    )
+  }
+}

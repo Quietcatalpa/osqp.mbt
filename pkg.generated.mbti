@@ -38,6 +38,16 @@ pub struct Info {
   mut rel_kkt_error : Double
   mut primdual_int : Double
   mut status_polish : Int32
+  mut iteration_history : Array[IterationInfo]?
+}
+
+pub struct IterationInfo {
+  iter : Int32
+  prim_res : Double
+  dual_res : Double
+  duality_gap : Double
+  rho : Double
+  polished : Bool
 }
 
 pub(all) struct Settings {
@@ -57,6 +67,7 @@ pub(all) struct Settings {
   mut rho_is_vec : Bool
   mut scaled_termination : Bool
   mut check_termination : Int32
+  mut record_history : Bool
   mut check_dualgap : Bool
   mut warm_starting : Bool
   mut polishing : Bool

@@ -71,6 +71,8 @@ pub(all) struct Settings {
   mut scaled_termination : Bool
   /// Check termination every this many iterations (0 = only at the end).
   mut check_termination : Int32
+  /// Record termination checkpoints in `Info.iteration_history` (default off).
+  mut record_history : Bool
   /// Also require a small duality gap to stop.
   mut check_dualgap : Bool
   mut warm_starting : Bool
@@ -101,6 +103,7 @@ pub fn Settings::new() -> Settings {
     rho_is_vec: true,
     scaled_termination: false,
     check_termination: 25,
+    record_history: false,
     check_dualgap: true,
     warm_starting: true,
     polishing: false,

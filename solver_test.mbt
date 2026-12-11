@@ -19,6 +19,78 @@ test "OSQP documentation example, bit for bit" {
 }
 
 ///|
+test "iteration history is optional and starts fresh for each solve" {
+  let p = @csc.CscMatrix::diag(1, 2.0)
+  let a = @csc.CscMatrix::diag(1, 1.0)
+  let settings = @osqp.Settings::new()
+  settings.check_termination = 0
+  settings.max_iter = 7
+  settings.warm_starting = false
+  let solver = @osqp.Solver::setup(p, [-2.0], a, [0.0], [0.5], settings~)
+  solver.solve()
+  assert_true(solver.info.iteration_history is None)
+  let obj = solver.info.obj_val
+  let x = solver.solution.x.copy()
+  let y = solver.solution.y.copy()
+
+  solver.settings.record_history = true
+  solver.solve()
+  let first = check_final_iteration(solver.info)
+  assert_eq(first.length(), 1)
+  assert_eq(first[0].iter, 7)
+  assert_true(same_bits(solver.info.obj_val, obj))
+  check_bits("x", solver.solution.x, x)
+  check_bits("y", solver.solution.y, y)
+
+  solver.settings.max_iter = 3
+  solver.solve()
+  let second = check_final_iteration(solver.info)
+  assert_eq(second.length(), 1)
+  assert_eq(second[0].iter, 3)
+  assert_eq(first.length(), 1)
+  assert_eq(first[0].iter, 7)
+
+  solver.settings.record_history = false
+  solver.solve()
+  assert_true(solver.info.iteration_history is None)
+}
+
+///|
+test "iteration history preserves the ADMM checkpoint and polished result" {
+  let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])
+  let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+  let settings = @osqp.Settings::new()
+  settings.record_history = true
+  settings.warm_starting = false
+  let solver = @osqp.Solver::setup(
+    p,
+    [1.0, 1.0],
+    a,
+    [1.0, 0.0, 0.0],
+    [1.0, 0.7, 0.7],
+    settings~,
+  )
+  solver.solve()
+  let admm = check_final_iteration(solver.info)[0]
+
+  solver.settings.polishing = true
+  solver.solve()
+  assert_eq(solver.info.status_polish, 1)
+  let history = check_final_iteration(solver.info)
+  assert_eq(history.length(), 2)
+  let first = history[0]
+  assert_eq(first.iter, admm.iter)
+  assert_false(first.polished)
+  check_bits(
+    "ADMM checkpoint",
+    [first.prim_res, first.dual_res, first.duality_gap, first.rho],
+    [admm.prim_res, admm.dual_res, admm.duality_gap, admm.rho],
+  )
+  assert_eq(history[1].iter, admm.iter)
+  assert_true(history[1].polished)
+}
+
+///|
 test "invalid data and settings are rejected" {
   let p = @csc.CscMatrix::from_dense([[1.0, 0.0], [0.0, 1.0]])
   let a = @csc.CscMatrix::from_dense([[1.0, 1.0]])

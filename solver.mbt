@@ -11,6 +11,19 @@
 // time-based rho update (not available; iteration-based is the default).
 
 ///|
+/// Residuals and gap from one termination checkpoint or a polished result.
+pub struct IterationInfo {
+  iter : Int32
+  prim_res : Double
+  dual_res : Double
+  duality_gap : Double
+  /// Base ADMM penalty rho in effect when this entry was recorded.
+  rho : Double
+  /// True for the final entry appended after successful polishing.
+  polished : Bool
+}
+
+///|
 /// Solver statistics after `solve` (OSQP `OSQPInfo`).
 pub struct Info {
   mut status : Status
@@ -26,6 +39,8 @@ pub struct Info {
   mut primdual_int : Double
   /// 1 polished, -1 polishing failed, 0 not performed.
   mut status_polish : Int32
+  /// Checkpoints from the latest solve, present when `record_history` is on.
+  mut iteration_history : Array[IterationInfo]?
 }
 
 ///|
@@ -493,6 +508,7 @@ pub fn Solver::setup(
       rel_kkt_error: infty,
       primdual_int: 0.0,
       status_polish: 0,
+      iteration_history: None,
     },
     solution: {
       x: FixedArray::make(n, nan),
@@ -859,8 +875,28 @@ fn Solver::is_dual_infeasible(self : Solver, eps : Double) -> Bool {
 }
 
 ///|
+fn Solver::record_iteration(
+  self : Solver,
+  history : Array[IterationInfo],
+  polished~ : Bool,
+) -> Unit {
+  let info = self.info
+  history.push({
+    iter: info.iter,
+    prim_res: info.prim_res,
+    dual_res: info.dual_res,
+    duality_gap: info.duality_gap,
+    rho: self.settings.rho,
+    polished,
+  })
+}
+
+///|
 /// OSQP `check_termination`; `approximate` loosens every tolerance by 10.
 fn Solver::check_termination(self : Solver, approximate : Bool) -> Bool {
+  if self.info.iteration_history is Some(history) && !approximate {
+    self.record_iteration(history, polished=false)
+  }
   let mut eps_abs = self.settings.eps_abs
   let mut eps_rel = self.settings.eps_rel
   let mut eps_prim_inf = self.settings.eps_prim_inf
@@ -1094,6 +1130,7 @@ pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
     raise NonConvexProblem
   }
   let s = self.settings
+  self.info.iteration_history = if s.record_history { Some([]) } else { None }
   if !s.warm_starting {
     self.cold_start()
   }
@@ -1156,6 +1193,10 @@ pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
       // the reduced KKT matrix was not quasi-definite: like OSQP, leave the
       // stored solution untouched
       return
+    }
+    if self.info.iteration_history is Some(history) &&
+      self.info.status_polish == 1 {
+      self.record_iteration(history, polished=true)
     }
   }
   self.store_solution()

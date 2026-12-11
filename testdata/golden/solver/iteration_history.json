@@ -1,0 +1,97 @@
+{
+ "docs_example": {
+  "checkpoints": [
+   {
+    "dual_res": 25.93248132975288,
+    "duality_gap": -26.061360761617074,
+    "iter": 5,
+    "prim_res": 1.4423685058986986,
+    "rho": 0.1
+   },
+   {
+    "dual_res": 2.016505906873064,
+    "duality_gap": 2.6864013621784735,
+    "iter": 10,
+    "prim_res": 0.22588166599056195,
+    "rho": 0.1
+   },
+   {
+    "dual_res": 0.15680298272210047,
+    "duality_gap": -0.21817487804987173,
+    "iter": 15,
+    "prim_res": 0.02647682633715484,
+    "rho": 0.1
+   },
+   {
+    "dual_res": 0.012192944201184566,
+    "duality_gap": 0.01881556343001822,
+    "iter": 20,
+    "prim_res": 0.002495428317951858,
+    "rho": 0.1
+   },
+   {
+    "dual_res": 0.0009481181311084053,
+    "duality_gap": -0.0012160808764325457,
+    "iter": 25,
+    "prim_res": 0.0016043136182657125,
+    "rho": 0.1
+   }
+  ],
+  "settings": {
+   "adaptive_rho": 0,
+   "check_termination": 5,
+   "max_iter": 25,
+   "polishing": false
+  }
+ },
+ "random_qp_5x8": {
+  "checkpoints": [
+   {
+    "dual_res": 21.91933910590873,
+    "duality_gap": -34.391970374359,
+    "iter": 7,
+    "prim_res": 2.26987226247056,
+    "rho": 0.1
+   },
+   {
+    "dual_res": 0.6136005550418877,
+    "duality_gap": 0.7510100786052512,
+    "iter": 14,
+    "prim_res": 0.1621793152408162,
+    "rho": 0.039237718305186235
+   },
+   {
+    "dual_res": 0.017176843234045114,
+    "duality_gap": -0.036349119674112806,
+    "iter": 21,
+    "prim_res": 0.07587122626970211,
+    "rho": 0.039237718305186235
+   },
+   {
+    "dual_res": 0.00048083949668575876,
+    "duality_gap": -0.03405437529476618,
+    "iter": 28,
+    "prim_res": 0.06662268349298262,
+    "rho": 0.11962698444815399
+   },
+   {
+    "dual_res": 0.00509923871657663,
+    "duality_gap": -0.05773899210604316,
+    "iter": 31,
+    "prim_res": 0.06681612990251562,
+    "rho": 1.6937017081590924
+   }
+  ],
+  "settings": {
+   "adaptive_rho": 1,
+   "adaptive_rho_interval": 6,
+   "adaptive_rho_tolerance": 1.5,
+   "check_termination": 7,
+   "eps_abs": 1e-08,
+   "eps_rel": 1e-08,
+   "max_iter": 31,
+   "polishing": false,
+   "scaling": 0
+  }
+ }
+}
