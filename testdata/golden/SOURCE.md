@@ -37,6 +37,29 @@ bit and the minimum tracking variance to the SLSQP result within `1e-9`.
 [OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
 [NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 
+## Lasso regression
+
+`tools/gen_golden.py` uses NumPy 2.2.6 with seed `20261211` to synthesize
+16 observations of six features and a noisy response from three nonzero
+coefficients. It writes the sample and seven penalties to
+`examples/lasso/model/sample_data.mbt`. The sample is distributed under the
+project's Apache-2.0 license.
+
+`solver/lasso.json` records the sample, solver settings, OSQP 1.1.3 results
+and independent reference for the full penalty path. SciPy 1.15.3 builds the
+sparse QP matrices. OSQP's C solver updates the linear cost and warm-starts
+from its previous primal and dual solution at each new penalty.
+
+The Python coordinate descent reference works directly in the coefficients
+from a zero start for every penalty. It minimizes one coordinate at a time by
+soft-thresholding and stops when the maximum absolute KKT violation is at
+most `1e-12`. The generated MoonBit tests in `golden_lasso_gen_test.mbt`
+compare the solver diagnostics and vectors bit for bit with OSQP and verify
+the nonzero count and original objective against coordinate descent with a
+relative objective tolerance of `1e-6`.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
+[NumPy, SciPy and coordinate descent references](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+
 ## Maros–Mészáros QPS
 
 `maros_meszaros/maros_meszaros.json` records the seven bundled problems and

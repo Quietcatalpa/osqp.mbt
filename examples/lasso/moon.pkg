@@ -1,0 +1,5 @@
+import {
+  "Quietcatalpa/osqp/examples/lasso/model",
+}
+
+pkgtype(kind: "executable")

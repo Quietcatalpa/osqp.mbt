@@ -196,6 +196,44 @@ OSQP 1.1.3 returns the same solver results bit for bit. SciPy SLSQP minimizes th
 variance of the sample active returns directly under an equivalent set of constraints
 on `w` and returns `0.03923798370358832` percentage points squared.
 
+### Lasso regression
+
+The example fits 16 synthetic observations with six features, generated with
+seed `20261211`. Lasso minimizes `½‖Ax − b‖₂² + λ‖x‖₁` for `λ > 0`.
+Larger penalties encourage more coefficients to be zero.
+
+Use one absolute-value bound `tᵢ` per coefficient and write the residual as
+`r = Ax − b`. With `z = (x, t, r)`, the QP is
+
+```text
+minimize    ½ rᵀr + λ Σ tᵢ
+subject to  Ax − r = b
+            x − t ≤ 0
+           −x − t ≤ 0
+```
+
+The inequalities leave each coefficient signed and imply `tᵢ ≥ |xᵢ|`.
+Since `λ > 0`, minimizing the cost makes each bound tight. The residual
+variables keep `P = diag(0, 0, I)` diagonal and avoid forming `AᵀA`.
+Only the linear cost depends on the penalty, with `λ` on the `t` block
+and zeros elsewhere. The example sets up the solver
+once, calls `update_data_vec` for each new `q`, and calls `warm_start` with
+the previous primal and dual solutions.
+
+Run `moon run --frozen examples/lasso` from the repository root.
+The output counts coefficients with `|xᵢ| > 1e-7` and evaluates the
+original Lasso objective at the fitted coefficients.
+
+```text
+lambda=16  nonzero=0  objective=23.70556640628812  iterations=75
+lambda=8  nonzero=2  objective=19.190311353191593  iterations=75
+lambda=4  nonzero=2  objective=12.059265891275913  iterations=75
+lambda=2  nonzero=3  objective=7.0286741827945285  iterations=50
+lambda=0.5  nonzero=3  objective=1.9916406731398444  iterations=50
+lambda=0.125  nonzero=3  objective=0.5469400374496979  iterations=50
+lambda=0.025  nonzero=4  objective=0.1465761595571278  iterations=75
+```
+
 ## API at a glance
 
 ### Solver and input
@@ -284,7 +322,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 122 tests, including 74 golden cases.
+`*golden*_test.mbt` files. The suite has 124 tests, including 76 generated reference tests.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -297,6 +335,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts normalize CRLF to LF on both sides before comparing the full CLI report with the captured output. |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
+| Lasso regression example | OSQP 1.1.3 and independent Python coordinate descent, seven penalties | all solver comparisons **bit for bit**, original Lasso objectives within 1e-6 relative error of coordinate descent |
 
 Golden regeneration was verified with Python 3.13.5, MoonBit 0.1.20261207, and the four
 versions pinned in `tools/requirements.txt`. Run these commands from the root of a separate
@@ -310,8 +349,9 @@ moon test --frozen --target wasm-gc
 moon test --frozen --target js
 ```
 
-Compare the 33 JSON files under `testdata/golden/`, the seven generated test files matching
-`*_gen_test.mbt`, and `examples/tracking/model/sample_data.mbt` with the original fixtures.
+Compare the 34 JSON files under `testdata/golden/`, the eight generated test files matching
+`*_gen_test.mbt`, and the `sample_data.mbt` files under `examples/tracking/model`
+and `examples/lasso/model` with the original fixtures.
 Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
 if needed.
 
@@ -409,7 +449,7 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
-  and its C solver generates golden results including the iteration history, index tracking and reviewer cases.
+  and its C solver generates golden results including the iteration history, index tracking, Lasso and reviewer cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
@@ -427,6 +467,15 @@ the review of every component are the author's.
 * SciPy 1.15.3 (BSD-3-Clause) provides the independent SLSQP optimum for the tracking sample.
   [SciPy SLSQP](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-slsqp.html),
   [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+* The Lasso sample is synthetic and distributed under this project's Apache-2.0 license.
+  NumPy 2.2.6 (BSD-3-Clause) generates the seeded data and SciPy 1.15.3
+  (BSD-3-Clause) builds the reference QP matrices. [Sample and golden provenance](testdata/golden/SOURCE.md#lasso-regression).
+* J. Friedman, T. Hastie and R. Tibshirani (2010), *Regularization Paths for
+  Generalized Linear Models via Coordinate Descent*, equations (5)–(8), describes the
+  soft-thresholding step used by the independent Lasso reference. The article
+  is CC BY and the Python implementation in this project is Apache-2.0.
+  [Article](https://www.jstatsoft.org/article/view/v033i01),
+  [journal license](https://www.jstatsoft.org/about/submissions#copyrightNotice).
 
 ## License
 

@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/examples/lasso/model"
+
+import {
+  "Quietcatalpa/osqp",
+}
+
+// Values
+pub fn solve_path((PathPoint, @osqp.Solver) -> Unit raise) -> Unit raise
+
+// Errors
+
+// Types and methods
+pub struct PathPoint {
+  lambda : Double
+  nonzero : Int32
+  objective : Double
+  iterations : Int32
+}
+
+// Type aliases
+
+// Traits

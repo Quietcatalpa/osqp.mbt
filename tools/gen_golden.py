@@ -15,6 +15,7 @@ import json
 import math
 from itertools import product
 from pathlib import Path
+from textwrap import indent
 
 import numpy as np
 import scipy.sparse as sp
@@ -368,7 +369,7 @@ def result_code(r):
             x=nanify(r.x), y=nanify(r.y)))
 
 
-def qps_reference_record(result, base_record):
+def reference_record(result, base_record):
     record = dict(base_record, status_polish=int(result.info.status_polish))
     for field in ("prim_inf_cert", "dual_inf_cert"):
         record[field] = [None if math.isnan(v) else v for v in nanify(getattr(result, field))]
@@ -715,6 +716,173 @@ test "golden index tracking with binding turnover limit" {{
     return 1
 
 
+# ---------------------------------------------------------------- Lasso
+LASSO_OBJECTIVE_RTOL = 1e-6
+
+
+def lasso_sample(seed):
+    rng = np.random.default_rng(seed)
+    samples = 16
+    coefficients = np.array([2.0, 0.0, -1.25, 0.0, 0.0, 0.75])
+    feature_scale = 8
+    noise_scale = 16
+    features = rng.integers(
+        -feature_scale, feature_scale + 1, size=(samples, coefficients.size)
+    ) / feature_scale
+    noise = rng.integers(-2, 3, size=samples) / noise_scale
+    return features, features @ coefficients + noise
+
+
+def lasso_objective(features, targets, x, penalty):
+    residual = features @ x - targets
+    return float(0.5 * (residual @ residual) + penalty * np.abs(x).sum())
+
+
+def lasso_coordinate_descent(features, targets, penalty):
+    """Solve the original regression by exact one-coordinate minimization."""
+    norms_squared = (features * features).sum(axis=0)
+    coefficients = np.zeros(features.shape[1])
+    residual = targets.copy()
+    kkt_tolerance = 1e-12
+    max_sweeps = 10_000
+    for _ in range(max_sweeps):
+        for j, column in enumerate(features.T):
+            old = coefficients[j]
+            partial = column @ residual + norms_squared[j] * old
+            updated = math.copysign(max(abs(partial) - penalty, 0.0), partial) / norms_squared[j]
+            residual -= column * (updated - old)
+            coefficients[j] = updated
+
+        residual = targets - features @ coefficients
+        gradient = -(features.T @ residual)
+        violation = np.where(
+            coefficients != 0.0,
+            np.abs(gradient + penalty * np.sign(coefficients)),
+            np.maximum(np.abs(gradient) - penalty, 0.0),
+        )
+        if np.max(violation) <= kkt_tolerance:
+            return coefficients
+    raise ValueError(f"Lasso coordinate descent did not converge for lambda={penalty}")
+
+
+def lasso_osqp_path(features, targets, penalties, settings):
+    import osqp
+
+    m, n = features.shape
+    eye = np.eye(n)
+    zeros = np.zeros((n, m))
+    P = sp.diags(np.r_[np.zeros(2 * n), np.ones(m)], format="csc")
+    A = sp.csc_matrix(np.block([
+        [features, np.zeros((m, n)), -np.eye(m)],
+        [eye, -eye, zeros],
+        [-eye, -eye, zeros],
+    ]))
+    l = np.r_[targets, np.full(2 * n, -np.inf)]
+    u = np.r_[targets, np.zeros(2 * n)]
+    model = osqp.OSQP()
+    for i, penalty in enumerate(penalties):
+        q = np.r_[np.zeros(n), np.full(n, penalty), np.zeros(m)]
+        if i == 0:
+            model.setup(P, q, A, l, u, verbose=False, **settings)
+        else:
+            model.update(q=q)
+            model.warm_start(x=result.x, y=result.y)
+        result = model.solve()
+        if result.info.status != "solved":
+            raise ValueError(f"Lasso lambda={penalty}: OSQP returned {result.info.status}")
+        yield result
+
+
+def gen_lasso():
+    seed = 20261211
+    features, targets = lasso_sample(seed)
+    penalties = [16.0, 8.0, 4.0, 2.0, 0.5, 0.125, 0.025]
+    settings = dict(eps_abs=1e-9, eps_rel=1e-9)
+    n = features.shape[1]
+    records, osqp_checks, objective_checks = [], [], []
+    results = lasso_osqp_path(features, targets, penalties, settings)
+    for penalty, result in zip(penalties, results, strict=True):
+        code, base_record = result_code(result)
+        independent_x = lasso_coordinate_descent(features, targets, penalty)
+        reference = lasso_objective(features, targets, independent_x, penalty)
+        objective = lasso_objective(features, targets, result.x[:n], penalty)
+        relative_error = abs(objective - reference) / abs(reference)
+        if not relative_error <= LASSO_OBJECTIVE_RTOL:
+            raise ValueError(f"Lasso lambda={penalty}: relative objective error {relative_error}")
+        nonzero = int(np.count_nonzero(independent_x))
+        records.append(dict(
+            penalty=penalty, osqp=reference_record(result, base_record),
+            lasso_objective=objective, relative_objective_error=relative_error,
+            coordinate_descent=dict(x=independent_x.tolist(), objective=reference, nonzero=nonzero),
+        ))
+        osqp_checks.append(f"    solver => {{\n{indent(code, '    ')}\n    }},")
+        objective_checks.append(f"    ({mbt_float(penalty)}, {nonzero}, {mbt_float(reference)}),")
+
+    write_json("solver", "lasso", dict(
+        seed=seed, features=features.tolist(), targets=targets.tolist(), settings=settings,
+        relative_objective_tolerance=LASSO_OBJECTIVE_RTOL, path=records,
+    ))
+    rows = "\n".join(f"  {mbt_floats(row)}," for row in features)
+    write_mbt("examples/lasso/model/sample_data.mbt", f"""
+///|
+let features : FixedArray[FixedArray[Double]] = [
+{rows}
+]
+
+///|
+let targets : FixedArray[Double] = {mbt_floats(targets)}
+
+///|
+let penalties : FixedArray[Double] = {mbt_floats(penalties)}
+""")
+    write_lasso_tests(osqp_checks, objective_checks)
+    max_error = max(record["relative_objective_error"] for record in records)
+    print(f"  Lasso: {len(records)} penalties, max relative objective error {max_error:.3e}")
+    return 2
+
+
+def write_lasso_tests(osqp_checks, objective_checks):
+    osqp_body = "\n".join(osqp_checks)
+    objective_body = "\n".join(objective_checks)
+    write_mbt("golden_lasso_gen_test.mbt", f"""
+///|
+test "golden OSQP Lasso warm-start path" {{
+  let checks : FixedArray[(@osqp.Solver) -> Unit raise] = [
+{osqp_body}
+  ]
+  let mut index = 0
+  @lasso.solve_path((point, solver) => {{
+    assert_true(index < checks.length())
+    checks[index](solver)
+    assert_eq(point.iterations, solver.info.iter)
+    index += 1
+  }})
+  assert_eq(index, checks.length())
+}}
+
+///|
+test "Lasso path agrees with independent coordinate descent" {{
+  let expected : FixedArray[(Double, Int32, Double)] = [
+{objective_body}
+  ]
+  let mut index = 0
+  @lasso.solve_path((point, _) => {{
+    assert_true(index < expected.length())
+    let (penalty, nonzero, objective) = expected[index]
+    let relative_error = (point.objective - objective).abs() / objective.abs()
+    assert_eq(point.lambda, penalty)
+    assert_eq(point.nonzero, nonzero)
+    assert_true(
+      relative_error <= {mbt_float(LASSO_OBJECTIVE_RTOL)},
+      msg="lambda=\\{{penalty}}: relative objective error \\{{relative_error}}",
+    )
+    index += 1
+  }})
+  assert_eq(index, expected.length())
+}}
+""")
+
+
 # ---------------------------------------------------------------- Maros-Meszaros (QPS)
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
@@ -838,7 +1006,7 @@ def gen_qps():
     for name in sorted(MM_OPTIMA):
         text, (P, q, A, l, u, c0), res = solve_qps_reference(folder / f"{name}.QPS", MM_SETTINGS)
         code, base_record = result_code(res)
-        rec = qps_reference_record(res, base_record)
+        rec = reference_record(res, base_record)
         obj = res.info.obj_val + c0
         n = P.shape[0]
         m = A.shape[0] - n
@@ -896,7 +1064,7 @@ def gen_quickstart():
     if res.info.status != "solved":
         raise ValueError(f"quickstart: OSQP returned {res.info.status}")
     code, base_record = result_code(res)
-    record = qps_reference_record(res, base_record)
+    record = reference_record(res, base_record)
     objective = res.info.obj_val + c0
     write_json("solver", "quickstart", dict(settings=settings, objective=objective, osqp=record))
 
@@ -926,6 +1094,7 @@ def main():
     total += gen_iteration_history()
     total += gen_qps()
     total += gen_tracking()
+    total += gen_lasso()
     total += gen_quickstart()
     print(f"{total} golden case(s)")
 
