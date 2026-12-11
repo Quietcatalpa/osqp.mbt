@@ -1,0 +1,25 @@
+* Synthetic three-asset portfolio. Returns are in percentage points.
+* Minimize portfolio variance with a 5.5% minimum expected return.
+NAME REVIEW_PORTFOLIO
+ROWS
+ N VARIANCE
+ E BUDGET
+ G RETURN
+COLUMNS
+    BONDS   BUDGET 1   RETURN 2
+    STOCKS  BUDGET 1   RETURN 5
+    REIT    BUDGET 1   RETURN 8
+RHS
+    TARGET  BUDGET 1   RETURN 5.5
+BOUNDS
+ LO LIMITS  BONDS  0
+ LO LIMITS  STOCKS 0
+ LO LIMITS  REIT   0
+QUADOBJ
+    BONDS   BONDS   8
+    BONDS   STOCKS  2
+    STOCKS  STOCKS 18
+    BONDS   REIT    2
+    STOCKS  REIT    4
+    REIT    REIT   32
+ENDATA

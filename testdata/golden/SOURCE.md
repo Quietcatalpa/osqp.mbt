@@ -48,3 +48,14 @@ adds the QPS constant. Unavailable certificate entries are recorded as
 checks the parsed inputs and solve results on both backends.
 [QPS sources and published values](../maros_meszaros/SOURCE.md),
 [OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).
+
+## Reviewer quick start
+
+The [three-asset portfolio QPS](../../examples/quickstart/problem.qps) uses
+synthetic inputs written for this Apache-2.0 project. `tools/gen_golden.py`
+reads it with the independent Python QPS reader and runs the C solver from
+OSQP Python 1.1.3 with the settings in the reviewer request. It writes the
+reference to `solver/quickstart.json` and `golden_quickstart_gen_test.mbt`.
+The test uses the MoonBit library API and compares the solver results bit for
+bit. The CLI output fixture is captured from the MoonBit CLI.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).

@@ -1,20 +1,35 @@
 # osqp.mbt
 
-A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex quadratic
-programs
+A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex quadratic programs.
+
+## Quick start for reviewers / 评审快速上手
+
+1. Install MoonBit and run `moon version`. Verified with `moon 0.1.20261207`.
+   安装 MoonBit 后运行 `moon version`，本示例使用 `moon 0.1.20261207` 验证。
+   [MoonBit download / 安装页面](https://www.moonbitlang.com/download)
+2. Clone the repository and enter its root. / 克隆仓库并进入根目录。
+
+   ```bash
+   git clone https://github.com/Quietcatalpa/osqp.mbt.git
+   cd osqp.mbt
+   ```
+
+3. Run `bash examples/quickstart/run.sh` or `.\examples\quickstart\run.ps1` in PowerShell.
+   在 Bash 或 PowerShell 中运行对应脚本。输出 `OK: output matches expected_output.txt` 即验收通过。
+   [Request, inputs, and expected output / 需求、输入与预期输出](examples/quickstart/REQUEST.md)
+
+## Why
+
+OSQP solves problems of the form
 
 ```
 minimize    1/2 x'Px + q'x
 subject to  l <= Ax <= u          (P positive semidefinite)
 ```
 
-— together with its sparse LDLᵀ factorisation (QDLDL) and fill-reducing ordering (AMD). No C, no
-FFI: it runs on the wasm-gc and JavaScript backends (both tested; the native backend needs nothing
-extra since there is no foreign code). And it is not an approximation of
-OSQP: on every problem tested it returns **the same bits** as the original C solver — same
-iterations, same objective, same x and y to the last digit.
-
-## Why
+The port includes its sparse LDLᵀ factorisation (QDLDL) and fill-reducing ordering (AMD).
+The wasm-gc and JavaScript backends run the same MoonBit implementation and pass the golden
+comparisons against the original C solver, including iterations, objective, x and y.
 
 Quadratic programs sit underneath portfolio optimisation (mean-variance, minimum variance, index
 tracking with turnover limits), model predictive control, support vector machines, Lasso and many
@@ -98,6 +113,9 @@ refined result at the same iteration. The last entry matches the final
 iteration, residuals and gap in `info`.
 
 ### Command line (QPS files)
+
+The reviewer portfolio solves in 75 iterations and reports an objective of `4.92874e+00`
+with weights for all three assets. [Complete CLI output](examples/quickstart/expected_output.txt).
 
 ```bash
 moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
@@ -193,6 +211,7 @@ on `w` and returns `0.03923798370358832` percentage points squared.
 | `settings.record_history`, `info.iteration_history` | opt in to an `Array[IterationInfo]` for the latest solve (`None` by default) |
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible`, `PrimalInfeasibleInaccurate`, `DualInfeasible`, `DualInfeasibleInaccurate`, `MaxIterReached`, `NonConvex`, `Unsolved` |
 | `@qps.parse(text)`, `problem.to_osqp()` | parse QPS text and return `(P, q, A, l, u)` for setup, including variable-bound rows. The separate objective constant is `problem.c0`. |
+| `@cli.run(argv, read_file)` | solve a QPS file and return the CLI report, with the solution vector when `--show-x` is supplied |
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
 | `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 
@@ -226,7 +245,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 110 tests, including 73 golden cases.
+`*golden*_test.mbt` files. The suite has 111 tests, including 74 golden cases.
 
 | Component | Reference | Result |
 |---|---|---|
@@ -236,6 +255,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
 | QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc and JS. The table below compares objectives with the published optima. |
+| Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts compare the full CLI report with the captured output. |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 
@@ -336,7 +356,7 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
-  and its C solver generates golden results including the iteration history and index tracking cases.
+  and its C solver generates golden results including the iteration history, index tracking and reviewer cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.

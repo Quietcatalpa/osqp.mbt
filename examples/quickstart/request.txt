@@ -1,0 +1,1 @@
+examples/quickstart/problem.qps --polish --eps 1e-6 --show-x

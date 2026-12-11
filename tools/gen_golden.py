@@ -885,6 +885,46 @@ test "golden maros-meszaros {name}" {{
     return len(payload)
 
 
+def gen_quickstart():
+    import osqp
+
+    text = (ROOT / "examples" / "quickstart" / "problem.qps").read_text(encoding="utf-8")
+    P, q, A, l, u, c0 = read_qps(text)
+    # Match --polish --eps 1e-6 in examples/quickstart/request.txt.
+    settings = dict(polishing=True, eps_abs=1e-6, eps_rel=1e-6)
+    model = osqp.OSQP()
+    model.setup(P, q, A, l, u, verbose=False, **settings)
+    res = model.solve()
+    if res.info.status != "solved":
+        raise ValueError(f"quickstart: OSQP returned {res.info.status}")
+    code, record = result_code(res)
+    record["status_polish"] = int(res.info.status_polish)
+    for field in ("prim_inf_cert", "dual_inf_cert"):
+        record[field] = [None if math.isnan(v) else v for v in nanify(getattr(res, field))]
+    objective = res.info.obj_val + c0
+    write_json("solver", "quickstart", dict(settings=settings, objective=objective, osqp=record))
+
+    lines = "\n".join("  #|" + line for line in text.splitlines())
+    path = ROOT / "golden_quickstart_gen_test.mbt"
+    path.write_text(HEADER + f"""
+///|
+test "golden reviewer quickstart portfolio" {{
+  let prob = @qps.parse(
+{lines}
+  )
+  assert_eq(prob.var_names, ["BONDS", "STOCKS", "REIT"])
+  let (p, q, a, l, u) = prob.to_osqp()
+{settings_code(settings)}
+  let solver = @osqp.Solver::setup(p, q, a, l, u, settings=s)
+  solver.solve()
+{code}
+  assert_true(same_bits(solver.info.obj_val + prob.c0, {mbt_float(objective)}))
+}}
+""", encoding="utf-8", newline="\n")
+    print("wrote", path.relative_to(ROOT))
+    return 1
+
+
 def main():
     total = gen_qdldl()
     total += gen_amd()
@@ -892,6 +932,7 @@ def main():
     total += gen_iteration_history()
     total += gen_qps()
     total += gen_tracking()
+    total += gen_quickstart()
     print(f"{total} golden case(s)")
 
 
