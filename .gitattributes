@@ -1,1 +1,6 @@
 * text=auto eol=lf
+examples/quickstart/**/*.txt text eol=lf
+examples/quickstart/**/*.csv text eol=lf
+examples/quickstart/**/*.qps text eol=lf
+examples/quickstart/**/*.md text eol=lf
+examples/quickstart/**/*.sh text eol=lf

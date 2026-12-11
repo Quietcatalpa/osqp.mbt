@@ -255,7 +255,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
 | QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc and JS. The table below compares objectives with the published optima. |
-| Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts compare the full CLI report with the captured output. |
+| Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts normalize CRLF to LF on both sides before comparing the full CLI report with the captured output. |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 

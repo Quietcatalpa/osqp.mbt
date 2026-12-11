@@ -25,6 +25,9 @@ if ($exitCode -ne 0) {
     exit $exitCode
 }
 
+$expected = $expected.Replace("`r`n", "`n")
+$actual = $actual.Replace("`r`n", "`n")
+
 if (-not [string]::Equals($expected, $actual, [StringComparison]::Ordinal)) {
     $expectedLines = $expected.Split("`n")
     $actualLines = $actual.Split("`n")

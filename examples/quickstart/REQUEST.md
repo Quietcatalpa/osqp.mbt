@@ -56,10 +56,11 @@ moon run cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-
 
 ## Expected result / 预期结果
 
-状态为 `solved`，迭代 75 次，目标值为 `4.92874e+00` 平方百分点。三个权重依次约为 22.46%、38.41%、39.13%。脚本逐字比较完整标准输出，输出一致时打印 `OK: output matches expected_output.txt` 并以状态码 0 退出。完整输出见 [`expected_output.txt`](expected_output.txt)。
+状态为 `solved`，迭代 75 次，目标值为 `4.92874e+00` 平方百分点。三个权重依次约为 22.46%、38.41%、39.13%。脚本将两边的 CRLF 换行统一成 LF，再逐字比较完整标准输出。输出一致时打印 `OK: output matches expected_output.txt` 并以状态码 0 退出。完整输出见 [`expected_output.txt`](expected_output.txt)。
 
 Expect `solved` in 75 iterations, an objective of `4.92874e+00` squared
 percentage points, and weights of about 22.46%, 38.41%, and 39.13% in asset order.
-The scripts compare the full standard output and exit with status 0 after
-printing `OK: output matches expected_output.txt` on a match.
+The scripts normalize CRLF to LF on both sides before comparing the full
+standard output. On a match, they print `OK: output matches expected_output.txt`
+and exit with status 0.
 [Full expected output](expected_output.txt).
