@@ -98,3 +98,76 @@ test "errors are explained" {
     ),
   )
 }
+
+///|
+let expected_usage : String =
+  #|usage: osqp FILE.QPS [--eps TOL] [--polish] [--max-iter N] [--rho R]
+  #|                     [--no-scaling] [--show-x]
+  #|
+  #|Solves the convex QP in FILE (QPS format, as in the Maros-Meszaros test
+  #|set) with OSQP's ADMM and prints the status, iteration count, objective
+  #|(including the constant term) and residuals. --eps sets both eps_abs and
+  #|eps_rel (default 1e-3).
+
+///|
+test "help stops parsing and does not read the file" {
+  let mut reads = 0
+  let read_file : (String) -> String raise = _ => {
+    reads = reads + 1
+    hs21
+  }
+  assert_eq(
+    @cli.run(["missing.qps", "--help", "--unknown"], read_file),
+    expected_usage,
+  )
+  assert_eq(@cli.run(["-h", "--eps"], read_file), expected_usage)
+  assert_eq(@cli.usage, expected_usage)
+  assert_eq(reads, 0)
+}
+
+///|
+test "unknown arguments and extra paths fail before help" {
+  assert_eq(
+    run(["--unknown", "--help"]),
+    "error: unexpected argument \"--unknown\"\n" + expected_usage,
+  )
+  assert_eq(
+    run(["HS21.QPS", "another.qps", "-h"]),
+    "error: unexpected argument \"another.qps\"\n" + expected_usage,
+  )
+}
+
+///|
+test "value options retain their missing and invalid value errors" {
+  assert_eq(run(["HS21.QPS", "--eps"]), "error: --eps needs a value")
+  assert_eq(run(["HS21.QPS", "--rho"]), "error: --rho needs a value")
+  assert_eq(
+    run(["HS21.QPS", "--max-iter"]),
+    "error: --max-iter needs an integer",
+  )
+  assert_eq(
+    run(["HS21.QPS", "--max-iter", "1.5", "--help"]),
+    "error: --max-iter needs an integer",
+  )
+  assert_eq(
+    run(["HS21.QPS", "--eps", "--help"]),
+    "error: --eps needs a number, got \"--help\"",
+  )
+}
+
+///|
+test "show x prints the entire report using the last max-iter value" {
+  inspect(
+    run(["HS21.QPS", "--max-iter", "1", "--show-x", "--max-iter", "25"]),
+    content=(
+      #|problem     HS21 (2 variables, 1 constraint)
+      #|status      maximum iterations reached
+      #|iterations  25 (rho updated 0 times, not polished)
+      #|objective   -9.99595e+01
+      #|residuals   primal 1.29370e-02, dual 1.01097e-02
+      #|  C------1 = 2.012936977141004
+      #|  C------2 = -0.0004020195007569576
+      #|
+    ),
+  )
+}

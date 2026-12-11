@@ -6,7 +6,7 @@ $expected = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'expected_output.txt
 
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
 $startInfo.FileName = (Get-Command moon -CommandType Application -TotalCount 1).Path
-$startInfo.Arguments = "run cmd/main -- $request"
+$startInfo.Arguments = "run --frozen cmd/main -- $request"
 $startInfo.WorkingDirectory = $root
 $startInfo.UseShellExecute = $false
 $startInfo.RedirectStandardOutput = $true

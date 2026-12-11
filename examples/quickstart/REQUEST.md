@@ -51,7 +51,7 @@ Both scripts run the same command. Run it directly from the repository root to
 see the solver output.
 
 ```text
-moon run cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-x
+moon run --frozen cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-x
 ```
 
 ## Expected result / 预期结果
