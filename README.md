@@ -259,11 +259,22 @@ the official Python packages and writes the reference results to `testdata/golde
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 
+Golden regeneration was verified with Python 3.13.5, MoonBit 0.1.20261207, and the four
+versions pinned in `tools/requirements.txt`. Run these commands from the root of a separate
+copy of the project.
+
 ```bash
-python -m pip install -r tools/requirements.txt   # only to regenerate golden data
+python -m pip install -r tools/requirements.txt
 python tools/gen_golden.py
-moon test --frozen
+moon fmt
+moon test --frozen --target wasm-gc
+moon test --frozen --target js
 ```
+
+Compare the 33 JSON files under `testdata/golden/`, the seven generated test files matching
+`*_gen_test.mbt`, and `examples/tracking/model/sample_data.mbt` with the original fixtures.
+Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
+if needed.
 
 ### Maros–Mészáros results
 

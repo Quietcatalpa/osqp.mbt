@@ -56,8 +56,8 @@ def write_json(component, name, payload):
     )
 
 
-def write_mbt(package, body):
-    path = ROOT / package / "golden_gen_test.mbt"
+def write_mbt(relative_path, body):
+    path = ROOT / relative_path
     path.write_text(HEADER + body, encoding="utf-8", newline="\n")
     print("wrote", path.relative_to(ROOT))
 
@@ -195,7 +195,7 @@ test "golden qdldl {name}" {{
 }}
 """
         )
-    write_mbt("qdldl", "".join(body))
+    write_mbt("qdldl/golden_gen_test.mbt", "".join(body))
     return len(body)
 
 
@@ -291,7 +291,7 @@ test "golden amd {name} (full pattern)" {{
 }}
 """
         )
-    write_mbt("amd", "".join(body))
+    write_mbt("amd/golden_gen_test.mbt", "".join(body))
     return len(body)
 
 
@@ -316,6 +316,12 @@ def csc_code(M, rows, cols):
     M = sp.csc_matrix(M)
     M.sort_indices()
     return f"@csc.CscMatrix::new({rows}, {cols}, {mbt_ints(M.indptr)}, {mbt_ints(M.indices)}, {mbt_floats(M.data)})"
+
+
+def solver_setup_code(P, q, A, l, u):
+    return f"""  let p = {csc_code(P, *P.shape)}
+  let a = {csc_code(A, *A.shape)}
+  let solver = @osqp.Solver::setup(p, {mbt_floats(q)}, a, {mbt_floats(l)}, {mbt_floats(u)}, settings=s)"""
 
 
 def settings_code(settings):
@@ -360,6 +366,13 @@ def result_code(r):
     dual_cert={mbt_floats(nanify(r.dual_inf_cert))},
   )""", dict(status=i.status, iter=i.iter, rho_updates=i.rho_updates, values=[float(v) for v in vals],
             x=nanify(r.x), y=nanify(r.y)))
+
+
+def qps_reference_record(result, base_record):
+    record = dict(base_record, status_polish=int(result.info.status_polish))
+    for field in ("prim_inf_cert", "dual_inf_cert"):
+        record[field] = [None if math.isnan(v) else v for v in nanify(getattr(result, field))]
+    return record
 
 
 def random_qp(rng, n, m, density, kinds=True, lp=False):
@@ -500,18 +513,12 @@ def gen_solver():
     body = []
     payload = {}
     for name, (P, q, A, l, u), settings, steps in solver_cases():
-        n = P.shape[0]
-        m = A.shape[0]
         model = osqp.OSQP()
         model.setup(P.copy(), q, A.copy(), l, u, verbose=False, **settings)
         res = model.solve()
         code, rec = result_code(res)
         records = [rec]
-        lines = [settings_code(settings),
-                 f"  let p = {csc_code(P, n, n)}",
-                 f"  let a = {csc_code(A, m, n)}",
-                 f"  let solver = @osqp.Solver::setup(p, {mbt_floats(q)}, a, {mbt_floats(l)}, {mbt_floats(u)}, settings=s)",
-                 "  solver.solve()", code]
+        lines = [settings_code(settings), solver_setup_code(P, q, A, l, u), "  solver.solve()", code]
         for kind, args in steps:
             if kind == "update_vec":
                 model.update(**args)
@@ -541,9 +548,7 @@ def gen_solver():
 test "golden osqp {name}" {{
 """ + "\n".join(lines) + "\n}\n")
     write_json("solver", "solver", payload)
-    path = ROOT / "golden_solver_gen_test.mbt"
-    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
-    print("wrote", path.relative_to(ROOT))
+    write_mbt("golden_solver_gen_test.mbt", "".join(body))
     return len(body)
 
 
@@ -587,9 +592,7 @@ def gen_iteration_history():
 test "golden osqp iteration history {name}" {{
 {settings_code(settings)}
   s.record_history = true
-  let p = {csc_code(P, P.shape[0], P.shape[1])}
-  let a = {csc_code(A, A.shape[0], A.shape[1])}
-  let solver = @osqp.Solver::setup(p, {mbt_floats(q)}, a, {mbt_floats(l)}, {mbt_floats(u)}, settings=s)
+{solver_setup_code(P, q, A, l, u)}
   solver.solve()
   check_iteration_history(solver, [
 {checks}
@@ -597,9 +600,7 @@ test "golden osqp iteration history {name}" {{
 }}
 """)
     write_json("solver", "iteration_history", payload)
-    path = ROOT / "golden_iteration_history_gen_test.mbt"
-    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
-    print("wrote", path.relative_to(ROOT))
+    write_mbt("golden_iteration_history_gen_test.mbt", "".join(body))
     print(f"  iteration history: {sum(len(ks) for _, ks, _ in cases)} checkpoints")
     return len(body)
 
@@ -678,8 +679,7 @@ def gen_tracking():
         slsqp=dict(weights=independent.x.tolist(), variance=reference_variance),
     ))
     samples = "\n".join(f"  {mbt_ints(row)}," for row in returns_bps)
-    sample_path = ROOT / "examples" / "tracking" / "model" / "sample_data.mbt"
-    sample_path.write_text(HEADER + f"""
+    write_mbt("examples/tracking/model/sample_data.mbt", f"""
 ///|
 let returns_bps : FixedArray[FixedArray[Int32]] = [
 {samples}
@@ -693,10 +693,8 @@ pub let benchmark_weights : FixedArray[Double] = {mbt_floats(benchmark)}
 
 ///|
 pub let turnover_limit : Double = {mbt_float(limit)}
-""", encoding="utf-8", newline="\n")
-    print("wrote", sample_path.relative_to(ROOT))
-    path = ROOT / "golden_tracking_gen_test.mbt"
-    path.write_text(HEADER + f"""
+""")
+    write_mbt("golden_tracking_gen_test.mbt", f"""
 ///|
 test "golden index tracking with binding turnover limit" {{
   let result = @tracking.solve(@tracking.turnover_limit)
@@ -712,8 +710,7 @@ test "golden index tracking with binding turnover limit" {{
   assert_true((result.turnover - @tracking.turnover_limit).abs() < 1.0e-9)
   assert_true((result.variance - {mbt_float(reference_variance)}).abs() < 1.0e-9)
 }}
-""", encoding="utf-8", newline="\n")
-    print("wrote", path.relative_to(ROOT))
+""")
     print(f"  tracking variance: OSQP {osqp_variance:.16g}, SLSQP {reference_variance:.16g}")
     return 1
 
@@ -819,27 +816,34 @@ def read_qps(text):
     return P, q, Aall, l, u, c0
 
 
-def gen_qps():
+def solve_qps_reference(path, settings):
     import osqp
 
+    text = path.read_text(encoding="utf-8")
+    problem = read_qps(text)
+    P, q, A, l, u, _ = problem
+    model = osqp.OSQP()
+    model.setup(P, q, A, l, u, verbose=False, **settings)
+    return text, problem, model.solve()
+
+
+def qps_literal_lines(text):
+    return "\n".join("  #|" + line for line in text.splitlines())
+
+
+def gen_qps():
     body = []
     payload = {}
     folder = ROOT / "testdata" / "maros_meszaros"
     for name in sorted(MM_OPTIMA):
-        text = (folder / f"{name}.QPS").read_text(encoding="utf-8")
-        P, q, A, l, u, c0 = read_qps(text)
-        model = osqp.OSQP()
-        model.setup(P, q, A, l, u, verbose=False, **MM_SETTINGS)
-        res = model.solve()
-        code, rec = result_code(res)
-        rec["status_polish"] = int(res.info.status_polish)
-        for field in ("prim_inf_cert", "dual_inf_cert"):
-            rec[field] = [None if math.isnan(v) else v for v in nanify(getattr(res, field))]
+        text, (P, q, A, l, u, c0), res = solve_qps_reference(folder / f"{name}.QPS", MM_SETTINGS)
+        code, base_record = result_code(res)
+        rec = qps_reference_record(res, base_record)
         obj = res.info.obj_val + c0
         n = P.shape[0]
         m = A.shape[0] - n
         payload[name] = dict(record=rec, n=n, m=m, c0=c0, objective=obj, published=MM_OPTIMA[name])
-        lines = "\n".join("  #|" + ln for ln in text.splitlines())
+        lines = qps_literal_lines(text)
         body.append(f"""
 ///|
 let qps_{name.lower()} : String =
@@ -877,36 +881,27 @@ test "golden maros-meszaros {name}" {{
 }}
 """)
     write_json("maros_meszaros", "maros_meszaros", payload)
-    path = ROOT / "golden_qps_gen_test.mbt"
-    path.write_text(HEADER + "".join(body), encoding="utf-8", newline="\n")
-    print("wrote", path.relative_to(ROOT))
+    write_mbt("golden_qps_gen_test.mbt", "".join(body))
     for name, v in payload.items():
         print(f"  {name}: osqp objective {v['objective']:.10g}, published {v['published']:.10g}")
     return len(payload)
 
 
 def gen_quickstart():
-    import osqp
-
-    text = (ROOT / "examples" / "quickstart" / "problem.qps").read_text(encoding="utf-8")
-    P, q, A, l, u, c0 = read_qps(text)
+    path = ROOT / "examples" / "quickstart" / "problem.qps"
     # Match --polish --eps 1e-6 in examples/quickstart/request.txt.
     settings = dict(polishing=True, eps_abs=1e-6, eps_rel=1e-6)
-    model = osqp.OSQP()
-    model.setup(P, q, A, l, u, verbose=False, **settings)
-    res = model.solve()
+    text, problem, res = solve_qps_reference(path, settings)
+    *_, c0 = problem
     if res.info.status != "solved":
         raise ValueError(f"quickstart: OSQP returned {res.info.status}")
-    code, record = result_code(res)
-    record["status_polish"] = int(res.info.status_polish)
-    for field in ("prim_inf_cert", "dual_inf_cert"):
-        record[field] = [None if math.isnan(v) else v for v in nanify(getattr(res, field))]
+    code, base_record = result_code(res)
+    record = qps_reference_record(res, base_record)
     objective = res.info.obj_val + c0
     write_json("solver", "quickstart", dict(settings=settings, objective=objective, osqp=record))
 
-    lines = "\n".join("  #|" + line for line in text.splitlines())
-    path = ROOT / "golden_quickstart_gen_test.mbt"
-    path.write_text(HEADER + f"""
+    lines = qps_literal_lines(text)
+    write_mbt("golden_quickstart_gen_test.mbt", f"""
 ///|
 test "golden reviewer quickstart portfolio" {{
   let prob = @qps.parse(
@@ -920,8 +915,7 @@ test "golden reviewer quickstart portfolio" {{
 {code}
   assert_true(same_bits(solver.info.obj_val + prob.c0, {mbt_float(objective)}))
 }}
-""", encoding="utf-8", newline="\n")
-    print("wrote", path.relative_to(ROOT))
+""")
     return 1
 
 
