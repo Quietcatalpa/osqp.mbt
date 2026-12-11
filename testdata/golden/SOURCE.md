@@ -20,3 +20,19 @@ The documentation example uses fixed ρ. The synthetic QP uses the same
 adaptive ρ schedule in both solvers. The C solver supplies the two
 residuals, duality gap and current ρ. [OSQP Python 1.1.3 (Apache-2.0)](https://pypi.org/project/osqp/1.1.3/),
 [license and attribution](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).
+
+## Index tracking
+
+`tools/gen_golden.py` uses NumPy 2.2.6 and seed `20261211` to generate 12 periods
+of synthetic integer basis-point returns for four assets. It writes those returns
+and the example weights and turnover limit to `examples/tracking/model/sample_data.mbt`.
+The generated sample is distributed under the project's Apache-2.0 license.
+
+`solver/tracking.json` records the inputs, solver settings and results. The C
+solver in OSQP Python 1.1.3 (Apache-2.0) solves the auxiliary-variable formulation.
+SciPy 1.15.3 SLSQP (BSD-3-Clause) independently minimizes the variance of the
+sample active returns using linear constraints for every turnover sign pattern.
+`golden_tracking_gen_test.mbt` compares the OSQP diagnostics and solution bit for
+bit and the minimum tracking variance to the SLSQP result within `1e-9`.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
+[NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).

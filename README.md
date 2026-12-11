@@ -135,6 +135,49 @@ target  status                 return    risk    iters   largest weights
 The best return the caps allow is 0.4 × 11% + 0.4 × 9% + 0.2 × 8% = 9.6%, so 10% is reported as
 primal infeasible, with a certificate. Two frontier points are checked against SciPy's SLSQP.
 
+### Index tracking with a turnover limit
+
+The example tracks a benchmark built from four assets with 12 periods of synthetic returns.
+The sample uses seed `20261211`. Let `S` be the sample covariance matrix of the asset returns,
+`b` the benchmark weights and `w0` the current weights. The objective `(w - b)ᵀ S (w - b)`
+is the sample variance of the difference between the portfolio and benchmark returns. The portfolio must
+remain fully invested and long-only, with total turnover `Σ|wᵢ - w0ᵢ| ≤ 0.30`.
+Turnover counts both purchases and sales.
+
+Give each asset an auxiliary variable `tᵢ` and use linear constraints for the absolute values.
+
+```text
+Σ wᵢ = 1                 wᵢ ≥ 0
+wᵢ - tᵢ ≤ w0ᵢ            -wᵢ - tᵢ ≤ -w0ᵢ
+Σ tᵢ ≤ 0.30
+```
+
+The two inequalities involving `tᵢ` imply `tᵢ ≥ |wᵢ - w0ᵢ|`. Conversely, any weights
+within the turnover limit satisfy the new constraints with `tᵢ = |wᵢ - w0ᵢ|`.
+For `x = (w, t)`, OSQP receives the upper triangle of the block-diagonal matrix
+`P = diag(2S, 0)` and the linear term `q = (-2Sb, 0)`. The constant `bᵀ S b` can be
+dropped for the solve. The example evaluates the full variance at the resulting weights
+and reports its square root as tracking error.
+
+`moon run --frozen examples/tracking` prints the following result.
+
+```text
+status              solved
+iterations          125
+turnover            30% (limit 30%)
+tracking variance   0.039237983703588344 percentage points squared
+tracking error      0.198086% per period
+asset    current    benchmark    optimized
+1        40%        10%          25%
+2        30%        20%          30%
+3        20%        30%          21.492157%
+4        10%        40%          23.507843%
+```
+
+OSQP 1.1.3 returns the same solver results bit for bit. SciPy SLSQP minimizes the
+variance of the sample active returns directly under an equivalent set of constraints
+on `w` and returns `0.03923798370358832` percentage points squared.
+
 ## API at a glance
 
 | Call | What it does |
@@ -151,6 +194,7 @@ primal infeasible, with a certificate. Two frontier points are checked against S
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible(Inaccurate)`, `DualInfeasible(Inaccurate)`, `MaxIterReached`, `NonConvex` |
 | `@qps.parse(text)`, `.to_osqp()` | read a QPS file (Maros-Meszaros format) |
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
+| `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 
 Missing bounds can be given as ±infinity (clamped to ±1e30 like OSQP's Python interface).
 
@@ -182,17 +226,18 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 107 tests, including 72 golden cases.
+`*golden*_test.mbt` files. The suite has 110 tests, including 73 golden cases.
 
 | Component | Reference | Result |
 |---|---|---|
-| QDLDL factorisation | C QDLDL inside the `qdldl` Python package, 7 matrices (KKT matrices with pivots from 1e-6 to 3e6) | L and D **bit for bit**; etree and pattern equal the definition of fill-in |
+| QDLDL factorisation | C QDLDL inside the `qdldl` Python package (0.1.9.post1), 7 matrices (KKT matrices with pivots from 1e-6 to 3e6) | L and D **bit for bit**; etree and pattern equal the definition of fill-in |
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
 | QPS reader + solver | 7 Maros-Meszaros problems (HS21, HS35, HS35MOD, HS51, HS52, HS268, QPTEST) | data equal an independent Python reader; solves bit for bit; objectives match the **published optima** |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
+| Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
 
 ```bash
 python -m pip install -r tools/requirements.txt   # only to regenerate golden data
@@ -252,7 +297,7 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for indexed matrix updates,
-  and its C solver generates the golden results, including the iteration history checkpoints.
+  and its C solver generates golden results including the iteration history and index tracking cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
@@ -262,6 +307,12 @@ the review of every component are the author's.
   *Optimization Methods and Software* 11–12; the QPS files in `testdata/maros_meszaros` come from
   GTSAM's examples (BSD), see `SOURCE.md`.
 * H. Markowitz (1952), "Portfolio selection", *Journal of Finance* 7 — the example.
+* The synthetic index-tracking returns are part of this Apache-2.0 project. NumPy 2.2.6
+  (BSD-3-Clause) generates the seeded returns. [NumPy random generator](https://numpy.org/doc/2.2/reference/random/generator.html),
+  [sample and golden provenance](testdata/golden/SOURCE.md).
+* SciPy 1.15.3 (BSD-3-Clause) provides the independent SLSQP optimum for the tracking sample.
+  [SciPy SLSQP](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-slsqp.html),
+  [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 
 ## License
 

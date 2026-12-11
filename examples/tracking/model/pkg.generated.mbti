@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/examples/tracking/model"
+
+import {
+  "Quietcatalpa/osqp",
+}
+
+// Values
+pub let benchmark_weights : FixedArray[Double]
+
+pub let current_weights : FixedArray[Double]
+
+pub fn solve(Double) -> TrackingResult raise
+
+pub let turnover_limit : Double
+
+// Errors
+
+// Types and methods
+pub struct TrackingResult {
+  solver : @osqp.Solver
+  variance : Double
+  turnover : Double
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,5 @@
+import {
+  "Quietcatalpa/osqp/examples/tracking/model",
+}
+
+pkgtype(kind: "executable")

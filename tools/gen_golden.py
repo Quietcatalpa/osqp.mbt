@@ -13,6 +13,7 @@ The data is written twice:
 """
 import json
 import math
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -603,6 +604,120 @@ test "golden osqp iteration history {name}" {{
     return len(body)
 
 
+# ---------------------------------------------------------------- index tracking
+def gen_tracking():
+    import osqp
+    from scipy.optimize import LinearConstraint, minimize
+
+    seed = 20261211
+    returns_bps = np.random.default_rng(seed).integers(-200, 201, size=(12, 4))
+    current = np.array([0.40, 0.30, 0.20, 0.10])
+    benchmark = np.array([0.10, 0.20, 0.30, 0.40])
+    limit = 0.30
+    periods, n = returns_bps.shape
+
+    # Use the exact integer covariance numerator and the same sum order for q
+    # so both solvers receive identical floating-point data.
+    totals = returns_bps.sum(axis=0)
+    covariance = (periods * (returns_bps.T @ returns_bps) - np.outer(totals, totals)) / (
+        periods * (periods - 1) * 10000.0
+    )
+    P = sp.block_diag((sp.triu(2.0 * covariance), sp.csc_matrix((n, n))), format="csc")
+    q = np.zeros(2 * n)
+    for i in range(n):
+        for j in range(n):
+            q[i] -= 2.0 * covariance[i, j] * benchmark[j]
+    ones, zeros, eye = np.ones((1, n)), np.zeros((1, n)), np.eye(n)
+    A = sp.csc_matrix(np.block([
+        [ones, zeros],
+        [eye, np.zeros((n, n))],
+        [eye, -eye],
+        [-eye, -eye],
+        [zeros, ones],
+    ]))
+    l = np.r_[1.0, np.zeros(n), np.full(2 * n + 1, -np.inf)]
+    u = np.r_[1.0, np.full(n, np.inf), current, -current, limit]
+    settings = dict(eps_abs=1e-10, eps_rel=1e-10, polishing=True)
+    model = osqp.OSQP()
+    model.setup(P, q, A, l, u, verbose=False, **settings)
+    res = model.solve()
+    if res.info.status != "solved":
+        raise ValueError(f"tracking: OSQP returned {res.info.status}")
+    code, record = result_code(res)
+
+    # Solve in w alone. The maximum over all sign patterns gives the L1
+    # norm, and the objective uses centered period returns directly.
+    returns = returns_bps / 100.0
+    centered = returns - returns.mean(axis=0)
+
+    def variance(w):
+        active = centered @ (w - benchmark)
+        return float(active @ active / (periods - 1))
+
+    def gradient(w):
+        return 2.0 * (centered.T @ (centered @ (w - benchmark))) / (periods - 1)
+
+    signs = np.array(list(product((-1.0, 1.0), repeat=n)))
+    independent = minimize(
+        variance, current, jac=gradient, method="SLSQP", bounds=[(0.0, None)] * n,
+        constraints=[LinearConstraint(ones, 1.0, 1.0),
+                     LinearConstraint(signs, -np.inf, limit + signs @ current)],
+        options=dict(ftol=1e-14),
+    )
+    if not independent.success:
+        raise ValueError(f"tracking: SLSQP returned {independent.message}")
+    reference_variance = float(independent.fun)
+    osqp_variance = variance(res.x[:n])
+    if abs(osqp_variance - reference_variance) > 1e-9:
+        raise ValueError(f"tracking variance: OSQP {osqp_variance}, SLSQP {reference_variance}")
+
+    write_json("solver", "tracking", dict(
+        seed=seed, returns_bps=returns_bps.tolist(), current=current.tolist(),
+        benchmark=benchmark.tolist(), turnover_limit=limit, settings=settings, osqp=record,
+        osqp_variance=osqp_variance,
+        slsqp=dict(weights=independent.x.tolist(), variance=reference_variance),
+    ))
+    samples = "\n".join(f"  {mbt_ints(row)}," for row in returns_bps)
+    sample_path = ROOT / "examples" / "tracking" / "model" / "sample_data.mbt"
+    sample_path.write_text(HEADER + f"""
+///|
+let returns_bps : FixedArray[FixedArray[Int32]] = [
+{samples}
+]
+
+///|
+pub let current_weights : FixedArray[Double] = {mbt_floats(current)}
+
+///|
+pub let benchmark_weights : FixedArray[Double] = {mbt_floats(benchmark)}
+
+///|
+pub let turnover_limit : Double = {mbt_float(limit)}
+""", encoding="utf-8", newline="\n")
+    print("wrote", sample_path.relative_to(ROOT))
+    path = ROOT / "golden_tracking_gen_test.mbt"
+    path.write_text(HEADER + f"""
+///|
+test "golden index tracking with binding turnover limit" {{
+  let result = @tracking.solve(@tracking.turnover_limit)
+  let solver = result.solver
+{code}
+  let mut total = 0.0
+  for i in 0..<{n} {{
+    let weight = solver.solution.x[i]
+    assert_true(weight >= -1.0e-9)
+    total += weight
+  }}
+  assert_true((total - 1.0).abs() < 1.0e-9)
+  assert_true((result.turnover - @tracking.turnover_limit).abs() < 1.0e-9)
+  assert_true((result.variance - {mbt_float(reference_variance)}).abs() < 1.0e-9)
+}}
+""", encoding="utf-8", newline="\n")
+    print("wrote", path.relative_to(ROOT))
+    print(f"  tracking variance: OSQP {osqp_variance:.16g}, SLSQP {reference_variance:.16g}")
+    return 1
+
+
 # ---------------------------------------------------------------- Maros-Meszaros (QPS)
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
@@ -764,6 +879,7 @@ def main():
     total += gen_solver()
     total += gen_iteration_history()
     total += gen_qps()
+    total += gen_tracking()
     print(f"{total} golden case(s)")
 
 
