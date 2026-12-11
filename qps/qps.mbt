@@ -46,7 +46,10 @@ pub struct QpsProblem {
 ///|
 /// The problem in OSQP form `l <= [A; I] x <= u`: constraint rows first, then
 /// one row per variable carrying its bounds (infinite where unbounded).
-/// Returns `(P, q, A, l, u)`; the objective constant is `self.c0`.
+/// Returns `(P, q, A, l, u)`, sharing `self.p` and `self.q`. The objective
+/// constant is available separately in `self.c0`.
+/// Propagates `CscError::LengthMismatch` from `CscMatrix::vstack` if the
+/// constraint matrix column count differs from the number of variables.
 pub fn QpsProblem::to_osqp(
   self : QpsProblem,
 ) -> (

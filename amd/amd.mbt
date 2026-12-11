@@ -34,8 +34,14 @@ pub(all) suberror AmdError {
 }
 
 ///|
-/// `AMD_OK`, `AMD_OK_BUT_JUMBLED` or `AMD_INVALID` for a CSC pattern
-/// (`AMD_valid`). Jumbled means rows are unsorted or repeated in a column.
+/// Checks a CSC pattern (`AMD_valid`). Returns `0` (`AMD_OK`),
+/// `1` (`AMD_OK_BUT_JUMBLED`) for unsorted or repeated row indices within
+/// a column, or `-2` (`AMD_INVALID`) for negative dimensions, invalid
+/// pointers or out-of-range row indices.
+///
+/// For nonnegative dimensions, `ap` must have at least `n_col + 1` entries
+/// and `ai` must cover the row entries addressed by the pointers (at least
+/// `ap[n_col]` entries for valid pointers). Buffer lengths are unchecked.
 pub fn valid(
   n_row : Int32,
   n_col : Int32,

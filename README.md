@@ -198,28 +198,67 @@ on `w` and returns `0.03923798370358832` percentage points squared.
 
 ## API at a glance
 
+### Solver and input
+
 | Call | What it does |
 |---|---|
-| `CscMatrix::from_dense`, `from_triplets`, `new`, `.triu()`, `.transpose()` | sparse matrices (package `csc`) |
-| `Solver::setup(p, q, a, l, u, settings=)` | scales the data, forms and factorises the KKT matrix |
-| `solver.solve()` | runs ADMM; results in `solver.solution` (x, y, infeasibility certificates) and `solver.info` |
-| `solver.warm_start(x=, y=)`, `solver.cold_start()` | starting point of the next solve |
-| `solver.update_data_vec(q=, l=, u=)` | new linear cost or bounds (refactorises only if a constraint changes type) |
-| `solver.update_data_mat(px=, px_idx=, ax=, ax_idx=)` | update P and/or A values in original units on the existing sparsity pattern |
-| `solver.update_rho(rho)` | change the ADMM step size |
+| `@csc.CscMatrix::from_dense(rows)`, `from_triplets(m, n, rows, cols, vals)` | build canonical CSC, sorting row indices and summing duplicate triplets |
+| `@osqp.Solver::setup(p, q, a, l, u, settings~)` | copy the input, prepare the problem and factorise the KKT matrix |
+| `solver.solve()` | run ADMM and read the result in `solver.solution` and `solver.info` |
+| `solver.warm_start(x~, y~)`, `solver.cold_start()` | supply unscaled starting iterates or reset them to zero |
+| `solver.update_data_vec(q~, l~, u~)` | replace the linear cost or bounds in original units |
+| `solver.update_data_mat(px~, ax~, px_idx~, ax_idx~)` | replace stored P or A values in original units on the existing sparsity pattern |
+| `solver.update_rho(rho_new)` | change the ADMM step size and refactorise the KKT matrix |
 | `Settings::new()` + fields | `eps_abs`, `eps_rel`, `max_iter`, `polishing`, `scaling`, `rho`, `alpha`, `adaptive_rho`, ... (OSQP 1.x defaults) |
 | `settings.record_history`, `info.iteration_history` | opt in to an `Array[IterationInfo]` for the latest solve (`None` by default) |
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible`, `PrimalInfeasibleInaccurate`, `DualInfeasible`, `DualInfeasibleInaccurate`, `MaxIterReached`, `NonConvex`, `Unsolved` |
 | `@qps.parse(text)`, `problem.to_osqp()` | parse QPS text and return `(P, q, A, l, u)` for setup, including variable-bound rows. The separate objective constant is `problem.c0`. |
-| `@cli.run(argv, read_file)` | solve a QPS file and return the CLI report, with the solution vector when `--show-x` is supplied |
-| `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, p, i)` | the factorisation and the ordering on their own |
-| `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 
-Missing bounds can be given as ±infinity (clamped to ±1e30 like OSQP's Python interface).
+The labelled arguments shown with `~` are optional. Omitting `settings` uses
+`Settings::new()`.
+
+Supply P as square CSC containing only its upper triangle, with strictly
+increasing row indices within each column. For a full symmetric matrix,
+use `CscMatrix::from_dense(rows).triu()` or take `triu()` after
+`from_triplets`. The triplet constructor also accepts upper-triangular
+entries directly. `CscMatrix::new(m, n, p, i, x)` validates and shares raw
+arrays in their input order, so its row indices must already be sorted if
+the result is used as P. Use IEEE infinities or `-@osqp.infty` and
+`@osqp.infty` for missing lower and upper bounds.
+
+The solver reuses the arrays in `solution`, including `x`, `y` and the
+infeasibility certificates. Copy each array you need to retain across solves.
 
 `px_idx` and `ax_idx` are zero-based offsets into the CSC value arrays for the upper triangle of P
 and for A, respectively. Supply one new value per index. Omitting the index array replaces all
 stored values of the corresponding matrix when its value array is supplied.
+
+`info.status_polish` uses the following `Int32` codes.
+
+| Code | CLI label | Meaning |
+|---:|---|---|
+| `0` | `not polished` | Polishing has not run. |
+| `1` | `polished` | The refined result was accepted. |
+| `-1` | `polishing rejected` | The refined result was rejected. |
+| `2` | `no active set to polish` | No active constraints were found. |
+| `-2` | `polishing failed` | The reduced KKT factorisation failed. |
+
+A solve that skips polishing can retain the previous polishing status.
+
+### Lower-level interfaces
+
+| Call | What it does |
+|---|---|
+| `CscMatrix::new(m, n, p, i, x)`, `matrix.triu()`, `matrix.transpose()` | wrap raw CSC or derive sparse matrices |
+| `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, ap, ai, dense~, aggressive~)` | sparse LDLᵀ factorisation and fill-reducing ordering |
+| `@cli.run(argv, read_file)` | return the CLI report, including the solution vector when `--show-x` is supplied |
+
+### Example APIs
+
+| Call | What it does |
+|---|---|
+| `frontier(targets, cap~)` in `examples/portfolio` | solve a series of target returns for the illustrative portfolio, with `cap` defaulting to `0.4` |
+| `solve(limit)` in `examples/tracking/model` | solve the sample index-tracking problem and return the solver, tracking variance and turnover |
 
 ## How it works
 
@@ -327,15 +366,10 @@ With the verification dependencies installed, regenerate the table with
 
 ## Performance
 
-Setup plus solve of random sparse QPs (default settings, best of 5, one laptop, timings vary):
-
-| n × m | OSQP 1.1.3 (C) | osqp.mbt, wasm-gc | osqp.mbt, JavaScript |
-|---|---|---|---|
-| 100 × 150 | 1.4 ms | 4.4 ms | 5.4 ms |
-| 300 × 450 | 10.7 ms | 37.9 ms | 36.6 ms |
-| 1000 × 1500 | 237 ms | 986 ms | 887 ms |
-
-All three produce the same iterates; the port is about 3–4× slower than optimised C.
+The wasm-gc and JS timings report median wall-clock microseconds per
+`Solver::solve()`, including polishing. The timed interval starts after
+setup. The table includes the full timing method and reproduction command.
+[Maros–Mészáros results](#marosmészáros-results).
 
 ## Not in scope
 
@@ -347,12 +381,9 @@ All three produce the same iterates; the port is about 3–4× slower than optim
 
 ## Known limitations
 
-* P must be given as its upper triangle with sorted row indices (what the `CscMatrix`
-  constructors produce); otherwise `setup` raises `InvalidData`.
 * Bit-for-bit agreement assumes the C library is compiled without fused multiply-add; with FMA the
   C results themselves change in the last bits.
-* The whole KKT factor is held in memory and the code is single-threaded; for very large problems
-  the C library (or a native MoonBit build) is faster.
+* The whole KKT factor is held in memory and the code is single-threaded.
 
 ## Development notes
 

@@ -10,13 +10,14 @@
 // factorisation and starts from the previous solution (warm start).
 
 ///|
-/// Annualised expected returns of eight illustrative asset classes.
+/// Names of the eight illustrative asset classes in portfolio weight order.
 pub let names : Array[String] = [
   "CN large cap", "CN small cap", "HK equity", "US equity", "Gov bonds", "Credit",
   "Gold", "Cash",
 ]
 
 ///|
+/// Annualised expected returns as fractions, in the same order as `names`.
 pub let mu : FixedArray[Double] = [
   0.08, 0.11, 0.07, 0.09, 0.03, 0.045, 0.05, 0.02,
 ]

@@ -37,7 +37,15 @@ pub struct Info {
   mut rho_estimate : Double
   mut rel_kkt_error : Double
   mut primdual_int : Double
-  /// 1 polished, -1 polishing failed, 0 not performed.
+  /// Polishing status and corresponding CLI labels.
+  ///
+  /// - `0` ("not polished") means polishing has not run.
+  /// - `1` ("polished") means the refined result was accepted.
+  /// - `-1` ("polishing rejected") means the refined result was rejected.
+  /// - `2` ("no active set to polish") means no active constraints were found.
+  /// - `-2` ("polishing failed") means the reduced KKT factorisation failed.
+  ///
+  /// A solve that skips polishing can retain the previous polishing status.
   mut status_polish : Int32
   /// Checkpoints from the latest solve, present when `record_history` is on.
   mut iteration_history : Array[IterationInfo]?
@@ -45,8 +53,13 @@ pub struct Info {
 
 ///|
 /// Primal-dual solution, or certificates of infeasibility.
+///
+/// The solver reuses all four arrays across solves. Copy any arrays needed
+/// as a snapshot of a particular solve.
 pub struct Solution {
+  /// Primal variables in the original problem units when a solution is stored.
   x : FixedArray[Double]
+  /// Dual variables in the original problem units when a solution is stored.
   y : FixedArray[Double]
   /// Certificate of primal infeasibility (NaN when not infeasible).
   prim_inf_cert : FixedArray[Double]
@@ -422,10 +435,20 @@ fn set_rho_vec(
 ///|
 /// Sets up the problem `minimize 1/2 x'Px + q'x s.t. l <= Ax <= u`.
 ///
-/// `p` is the upper triangle of P with rows sorted in each column (as
-/// `CscMatrix::from_triplets` and `from_dense(...).triu()` produce). Missing
-/// bounds are `-infty` / `infty` (1e30). The inputs are copied, not modified.
-/// Raises `NonConvexProblem` when the KKT matrix cannot be factorised.
+/// Supply valid CSC matrices. For `n > 0` variables, `p` is the `n x n` upper
+/// triangle of symmetric P with strictly increasing row indices within each
+/// column. For `m` constraints, `a` is `m x n`, `q` has `n` entries, and
+/// `l` and `u` have `m` entries each with `l[i] <= u[i]`.
+///
+/// Use IEEE negative or positive infinity or the corresponding
+/// `-infty` / `infty` for missing bounds. Lower bounds are clamped at
+/// `-infty` and upper bounds at `infty`.
+///
+/// The solver copies both matrices (pattern and values), all three vectors,
+/// and `settings` before scaling or modifying its problem data.
+/// Raises `InvalidData` for inconsistent dimensions, P storage or bounds,
+/// `InvalidSettings` for settings outside their supported ranges, and
+/// `NonConvexProblem` if the main KKT factorisation fails.
 pub fn Solver::setup(
   p : @csc.CscMatrix,
   q : FixedArray[Double],
@@ -507,7 +530,7 @@ pub fn Solver::setup(
       rho_estimate: s.rho,
       rel_kkt_error: infty,
       primdual_int: 0.0,
-      status_polish: 0,
+      status_polish: polish_not_run,
       iteration_history: None,
     },
     solution: {
@@ -999,6 +1022,9 @@ fn Solver::compute_rho_estimate(self : Solver) -> Double {
 
 ///|
 /// Sets a new rho and refactorises the KKT matrix (OSQP `osqp_update_rho`).
+/// The input must be positive and is clamped to the supported range.
+/// A refactorisation failure raises `NonConvexProblem` after rho has changed
+/// and leaves the KKT factors invalid.
 pub fn Solver::update_rho(
   self : Solver,
   rho_new : Double,
@@ -1123,8 +1149,14 @@ fn Solver::store_solution(self : Solver) -> Unit {
 
 ///|
 /// Runs ADMM until the termination criteria hold, infeasibility is
-/// detected, or `max_iter` is reached. The result is in `solution` and
-/// `info` (OSQP `osqp_solve`).
+/// detected, or `max_iter` is reached. Read the status in `info` and the
+/// result in `solution` (OSQP `osqp_solve`). Copy `solution.x`, `solution.y`
+/// or the certificate arrays to retain them across solves.
+///
+/// Raises `NonConvexProblem` if the main KKT factors are invalid at entry
+/// or refactorisation during a rho update fails. Failure to factorise the
+/// reduced polishing system sets `info.status_polish` to `-2` and returns
+/// with the previously stored solution arrays in place.
 pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
   if !self.kkt.factor_valid {
     raise NonConvexProblem
@@ -1195,7 +1227,7 @@ pub fn Solver::solve(self : Solver) -> Unit raise OsqpError {
       return
     }
     if self.info.iteration_history is Some(history) &&
-      self.info.status_polish == 1 {
+      self.info.status_polish == polish_success {
       self.record_iteration(history, polished=true)
     }
   }

@@ -21,7 +21,12 @@ let int_max : Int32 = 2147483647
 /// Fills `lnz[k]` with the number of nonzeros below the diagonal in column `k`
 /// of L and `etree[k]` with the parent of `k` (or `unknown`). Returns the total
 /// number of nonzeros of L, `-1` if a column is empty or an entry lies below
-/// the diagonal, and `-2` if the count overflows. `work` needs `n` entries.
+/// the diagonal, and `-2` if the count overflows.
+///
+/// For `n >= 0`, supply at least `n + 1` column pointers starting at zero
+/// in nondecreasing order and at least `ap[n]` row indices in `0..<n`.
+/// The separate writable buffers `work`, `lnz` and `etree` each need at least
+/// `n` entries. Buffer lengths and CSC storage are assumed to be valid.
 pub fn etree(
   n : Int32,
   ap : FixedArray[Int32],
@@ -68,10 +73,19 @@ pub fn etree(
 ///|
 /// Numeric factorisation `A = (L + I) D (L + I)'` (QDLDL `QDLDL_factor`).
 ///
-/// `lp` needs `n + 1` entries, `li`/`lx` as many as `etree` returned, `d` and
-/// `dinv` `n` each. Work arrays: `bwork` `n` booleans, `iwork` `3n` integers,
-/// `fwork` `n` doubles. Returns the number of positive entries of `D`, or `-1`
-/// when a zero pivot is met.
+/// Requires `n > 0` and a valid upper-triangular CSC pattern with unique row
+/// indices and a stored diagonal in each column. Provide at least `n + 1`
+/// pointers in `ap` and `ap[n]` entries in both `ai` and `ax`.
+/// Supply `lnz` and `etree` (at least `n` entries each) from a successful
+/// `etree` call for that pattern.
+///
+/// The separate output buffers need at least `n + 1` entries in `lp`, the
+/// symbolic nonzero count in each of `li` and `lx`, and `n` entries each
+/// in `d` and `dinv`. The work buffers need at least `n` booleans in `bwork`,
+/// `3 * n` integers in `iwork`, and `n` doubles in `fwork`. Buffer sizes
+/// are unchecked and must fit in `Int32`.
+///
+/// Returns the number of positive entries of `D`, or `-1` on a zero pivot.
 pub fn factor(
   n : Int32,
   ap : FixedArray[Int32],

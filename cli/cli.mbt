@@ -2,7 +2,9 @@
 // arguments and a file reader and returns the text to print.
 
 ///|
+/// Errors reported by the command-line library.
 pub(all) suberror CliError {
+  /// Diagnostic for an argument, input file, problem data or solver error.
   Usage(String)
 }
 

@@ -12,6 +12,7 @@ priv struct SolveOptions {
 }
 
 ///|
+/// Help text returned by `run` for `-h` or `--help`.
 pub let usage : String =
   #|usage: osqp FILE.QPS [--eps TOL] [--polish] [--max-iter N] [--rho R]
   #|                     [--no-scaling] [--show-x]

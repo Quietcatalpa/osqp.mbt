@@ -20,9 +20,13 @@ pub(all) suberror CscError {
 }
 
 ///|
-/// A sparse `m x n` matrix in compressed sparse column form: the nonzeros of
-/// column `j` are `x[p[j]..<p[j+1]]`, sitting in rows `i[p[j]..<p[j+1]]`.
-/// Values are mutable (solvers rescale them in place); the pattern is not.
+/// An `m x n` matrix in compressed sparse column form. The entries of column
+/// `j` are `x[p[j]..<p[j+1]]` at rows `i[p[j]..<p[j+1]]`.
+///
+/// `new` and `unchecked` share the supplied arrays with the caller.
+/// Treat `p` and `i` as a fixed sparsity pattern. In-place value operations
+/// write to the shared `x` array. Use `copy()` for independent storage.
+/// Operations assume consistent CSC storage and correctly sized buffers.
 pub struct CscMatrix {
   m : Int32
   n : Int32
@@ -32,9 +36,10 @@ pub struct CscMatrix {
 }
 
 ///|
-/// Builds a matrix from raw CSC arrays after checking that they are
-/// consistent. Row indices inside a column may come in any order but must not
-/// repeat.
+/// Validates and wraps the existing arrays `p`, `i` and `x` without copying.
+/// Unsorted row indices are accepted and retain their input order. Each row
+/// index must be unique within its column.
+/// For use as solver P, supply the upper triangle with increasing row indices.
 pub fn CscMatrix::new(
   m : Int32,
   n : Int32,
@@ -83,6 +88,8 @@ pub fn CscMatrix::new(
 ///|
 /// Builds a canonical matrix (rows sorted within each column, duplicates
 /// summed) from coordinate triplets `(rows[k], cols[k], vals[k])`.
+/// Use nonnegative dimensions and supply only upper-triangular entries for
+/// solver P, or take the upper triangle of the result with `triu()`.
 pub fn CscMatrix::from_triplets(
   m : Int32,
   n : Int32,
@@ -135,8 +142,9 @@ pub fn CscMatrix::from_triplets(
 }
 
 ///|
-/// Builds a canonical matrix from a dense row-major array, keeping every
-/// entry that is not exactly zero.
+/// Builds canonical CSC from equal-length rows, storing all entries that
+/// differ from zero. Use `triu()` on the result for solver P if the dense
+/// input includes entries below the diagonal.
 pub fn CscMatrix::from_dense(
   rows : Array[Array[Double]],
 ) -> CscMatrix raise CscError {
@@ -164,12 +172,14 @@ pub fn CscMatrix::from_dense(
 
 ///|
 /// An `m x n` matrix with no stored entries.
+/// Both dimensions must be nonnegative.
 pub fn CscMatrix::zeros(m : Int32, n : Int32) -> CscMatrix {
   { m, n, p: FixedArray::make(n + 1, 0), i: [], x: [], }
 }
 
 ///|
 /// The `n x n` identity scaled by `value` (all diagonal entries stored).
+/// The dimension `n` must be nonnegative.
 pub fn CscMatrix::diag(n : Int32, value : Double) -> CscMatrix {
   {
     m: n,
@@ -233,7 +243,8 @@ pub fn CscMatrix::transpose(self : CscMatrix) -> CscMatrix {
 }
 
 ///|
-/// The upper triangular part (diagonal included) of a square matrix.
+/// Copies the entries on and above the diagonal, retaining the dimensions
+/// and row order within each column.
 pub fn CscMatrix::triu(self : CscMatrix) -> CscMatrix {
   let p = FixedArray::make(self.n + 1, 0)
   let ti : Array[Int32] = []
@@ -293,8 +304,11 @@ pub fn CscMatrix::is_eq(
 }
 
 ///|
-/// Column pointers from column counts: on return `p[0..=n]` holds the
-/// running sums and `c[k]` is reset to `p[k]` (CSparse `cs_cumsum`).
+/// Computes column pointers from counts (CSparse `cs_cumsum`). On return
+/// `p[0..=n]` holds the running sums and `c[k]` is reset to `p[k]`.
+/// For `n >= 0`, provide separate arrays with at least `n + 1` entries in
+/// `p` and `n` entries in `c`. The nonnegative counts must sum to an
+/// `Int32`-representable total.
 pub fn cumsum(p : FixedArray[Int32], c : FixedArray[Int32], n : Int32) -> Int32 {
   let mut nz = 0
   for k in 0..<n {
@@ -307,7 +321,8 @@ pub fn cumsum(p : FixedArray[Int32], c : FixedArray[Int32], n : Int32) -> Int32 
 }
 
 ///|
-/// Inverse of the permutation `perm` of `0..<n`.
+/// Inverts a permutation. `perm` must contain each index in
+/// `0..<perm.length()` exactly once.
 pub fn invert_permutation(perm : FixedArray[Int32]) -> FixedArray[Int32] {
   let pinv = FixedArray::make(perm.length(), 0)
   for k in 0..<perm.length() {
@@ -321,6 +336,8 @@ pub fn invert_permutation(perm : FixedArray[Int32]) -> FixedArray[Int32] {
 /// `pinv` maps old to new indices (OSQP `csc_symperm`). Entries below the
 /// diagonal of `A` are ignored. When `a_to_c` is given, `a_to_c[k]` receives
 /// the position in `C` of entry `k` of `A`.
+/// The matrix must be square and `pinv` a permutation of `0..<n`. Supply
+/// a separate buffer of at least `nnz()` entries for `a_to_c` if used.
 pub fn CscMatrix::symperm(
   self : CscMatrix,
   pinv : FixedArray[Int32],
@@ -399,6 +416,7 @@ pub fn CscMatrix::vstack(
 ///|
 /// The rows `r` with `keep[r]` set, in their original order
 /// (OSQP `csc_submatrix_byrows`).
+/// The row mask must have at least `m` entries.
 pub fn CscMatrix::submatrix_by_rows(
   self : CscMatrix,
   keep : FixedArray[Bool],
@@ -442,6 +460,7 @@ pub fn CscMatrix::scale(self : CscMatrix, sc : Double) -> Unit {
 
 ///|
 /// `A <- diag(d) A` (OSQP `csc_lmult_diag`).
+/// Supply at least `m` entries in `d`, separate from the matrix values.
 pub fn CscMatrix::lmult_diag(self : CscMatrix, d : FixedArray[Double]) -> Unit {
   for j in 0..<self.n {
     for k in self.p[j]..<self.p[j + 1] {
@@ -452,6 +471,7 @@ pub fn CscMatrix::lmult_diag(self : CscMatrix, d : FixedArray[Double]) -> Unit {
 
 ///|
 /// `A <- A diag(d)` (OSQP `csc_rmult_diag`).
+/// Supply at least `n` entries in `d`, separate from the matrix values.
 pub fn CscMatrix::rmult_diag(self : CscMatrix, d : FixedArray[Double]) -> Unit {
   for j in 0..<self.n {
     for k in self.p[j]..<self.p[j + 1] {
@@ -461,8 +481,11 @@ pub fn CscMatrix::rmult_diag(self : CscMatrix, d : FixedArray[Double]) -> Unit {
 }
 
 ///|
-/// Overwrites stored values: all of them in order, or only the positions in
-/// `idx` (OSQP `csc_update_values`).
+/// Overwrites stored values (OSQP `csc_update_values`). With `idx`, it
+/// writes `values[k]` to `x[idx[k]]` in index order, including repeats.
+/// Supply at least `idx.length()` values and indices in `0..<nnz()`.
+/// Without `idx`, it overwrites the prefix of length `values.length()`,
+/// which must be at most `nnz()`. The caller must check these bounds.
 pub fn CscMatrix::update_values(
   self : CscMatrix,
   values : FixedArray[Double],
@@ -483,6 +506,8 @@ pub fn CscMatrix::update_values(
 ///|
 /// `d[j] = sum_i A[i,j]^2 * w[i]`, the diagonal of `A' diag(w) A`
 /// (OSQP `csc_AtDA_extract_diag`).
+/// Supply at least `m` entries in `w` and `n` in `d`. The output buffer
+/// `d` must be separate from `w` and the matrix values.
 pub fn CscMatrix::at_d_a_diag(
   self : CscMatrix,
   w : FixedArray[Double],
@@ -498,6 +523,7 @@ pub fn CscMatrix::at_d_a_diag(
 
 ///|
 /// Stored diagonal entries (zero where none is stored) (OSQP `csc_extract_diag`).
+/// Supply a separate output buffer `d` with at least `n` entries.
 pub fn CscMatrix::extract_diag(
   self : CscMatrix,
   d : FixedArray[Double],
@@ -544,6 +570,8 @@ fn scale_vector(y : FixedArray[Double], len : Int32, beta : Double) -> Unit {
 
 ///|
 /// `y <- alpha A x + beta y` (OSQP `csc_Axpy`).
+/// Supply at least `n` entries in `x` and `m` in `y`. The output buffer
+/// `y` must be separate from `x` and the matrix values.
 pub fn CscMatrix::axpy(
   self : CscMatrix,
   x : FixedArray[Double],
@@ -578,6 +606,8 @@ pub fn CscMatrix::axpy(
 
 ///|
 /// `y <- alpha A' x + beta y` (OSQP `csc_Atxpy`).
+/// Supply at least `m` entries in `x` and `n` in `y`. The output buffer
+/// `y` must be separate from `x` and the matrix values.
 pub fn CscMatrix::atxpy(
   self : CscMatrix,
   x : FixedArray[Double],
@@ -613,6 +643,8 @@ pub fn CscMatrix::atxpy(
 ///|
 /// `y <- alpha A x + beta y` for a symmetric `A` of which only the upper
 /// triangle is stored (OSQP `csc_Axpy_sym_triu`).
+/// The matrix must be square. Supply at least `n` entries in both vectors,
+/// with `y` separate from `x` and the matrix values.
 pub fn CscMatrix::axpy_sym_triu(
   self : CscMatrix,
   x : FixedArray[Double],
@@ -659,6 +691,7 @@ pub fn CscMatrix::axpy_sym_triu(
 
 ///|
 /// Largest absolute value in each column (OSQP `csc_col_norm_inf`).
+/// Supply a separate output buffer `e` with at least `n` entries.
 pub fn CscMatrix::col_norm_inf(
   self : CscMatrix,
   e : FixedArray[Double],
@@ -675,6 +708,7 @@ pub fn CscMatrix::col_norm_inf(
 
 ///|
 /// Largest absolute value in each row (OSQP `csc_row_norm_inf`).
+/// Supply a separate output buffer `e` with at least `m` entries.
 pub fn CscMatrix::row_norm_inf(
   self : CscMatrix,
   e : FixedArray[Double],
@@ -693,6 +727,8 @@ pub fn CscMatrix::row_norm_inf(
 ///|
 /// Row infinity norms of a symmetric matrix stored as its upper triangle
 /// (OSQP `csc_row_norm_inf_sym_triu`).
+/// The matrix must be square. Supply a separate output buffer `e` with at
+/// least `n` entries.
 pub fn CscMatrix::row_norm_inf_sym_triu(
   self : CscMatrix,
   e : FixedArray[Double],
@@ -713,8 +749,11 @@ pub fn CscMatrix::row_norm_inf_sym_triu(
 }
 
 ///|
-/// Wraps raw CSC arrays without checking them. For internal callers that
-/// build matrices whose consistency is guaranteed by construction.
+/// Wraps raw CSC arrays by reference without validation.
+/// The caller must ensure nonnegative dimensions, `n + 1` column pointers
+/// starting at zero in nondecreasing order, and `p[n]` entries in both
+/// `i` and `x`. Every row index must be in `0..<m` and unique within
+/// its column. Invalid storage may cause out-of-bounds access in later calls.
 pub fn CscMatrix::unchecked(
   m : Int32,
   n : Int32,

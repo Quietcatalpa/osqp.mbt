@@ -65,14 +65,14 @@ fn Solver::polish(self : Solver) -> Bool {
     }
   }
   if n_active == 0 {
-    self.info.status_polish = 2
+    self.info.status_polish = polish_no_active_set
     return true
   }
   let ared = self.a.submatrix_by_rows(FixedArray::makei(m, j => flags[j] != 0))
   let sys = match PolishSystem::new(self.p, ared, self.settings.sigma) {
     Some(s) => s
     None => {
-      self.info.status_polish = -2
+      self.info.status_polish = polish_factorization_failed
       return false
     }
   }
@@ -162,7 +162,7 @@ fn Solver::polish(self : Solver) -> Bool {
     info.duality_gap = gap
     info.prim_res = prim_res
     info.dual_res = dual_res
-    info.status_polish = 1
+    info.status_polish = polish_success
     for i in 0..<n {
       self.x[i] = px[i]
     }
@@ -173,7 +173,7 @@ fn Solver::polish(self : Solver) -> Bool {
       self.y[j] = py[j]
     }
   } else {
-    info.status_polish = -1
+    info.status_polish = polish_rejected
   }
   true
 }

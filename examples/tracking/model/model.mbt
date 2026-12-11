@@ -1,7 +1,11 @@
 ///|
+/// Solver and portfolio metrics for the sample index-tracking problem.
 pub struct TrackingResult {
+  /// Holds the solve status and the solution, with weights first.
   solver : @osqp.Solver
+  /// Sample variance of active returns in percentage points squared.
   variance : Double
+  /// Sum of absolute weight changes from the current portfolio.
   turnover : Double
 }
 

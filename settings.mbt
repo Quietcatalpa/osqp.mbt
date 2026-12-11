@@ -3,7 +3,8 @@
 // Defaults are those of the OSQP 1.x Python interface.
 
 ///|
-/// "Infinity" for constraint bounds: `l_i <= -1e30` means no lower bound.
+/// Magnitude used for unbounded constraints. Use `-infty` for a missing lower
+/// bound and `infty` for a missing upper bound.
 pub let infty : Double = 1.0e30
 
 ///|
@@ -29,6 +30,21 @@ let division_tol : Double = 1.0e-30
 
 ///|
 let zero_deadzone : Double = 1.0e-15
+
+///|
+let polish_not_run : Int32 = 0
+
+///|
+let polish_success : Int32 = 1
+
+///|
+let polish_rejected : Int32 = -1
+
+///|
+let polish_no_active_set : Int32 = 2
+
+///|
+let polish_factorization_failed : Int32 = -2
 
 ///|
 /// When rho is re-estimated during the iterations.
@@ -78,7 +94,8 @@ pub(all) struct Settings {
   mut warm_starting : Bool
   /// Refine the solution by solving a reduced KKT system at the end.
   mut polishing : Bool
-  /// Regularisation used by polishing.
+  /// Setup validates that this is positive. Polishing uses `sigma` for
+  /// regularisation.
   mut delta : Double
   mut polish_refine_iter : Int32
 }
@@ -144,15 +161,15 @@ pub fn Status::message(self : Status) -> String {
 }
 
 ///|
-/// Problems found before solving.
+/// Errors raised during solver setup, warm starting, updates or solving.
 #derive(Debug, Eq)
 pub(all) suberror OsqpError {
-  /// Inconsistent problem data (dimensions, P not upper triangular, l > u).
+  /// Inconsistent problem data, such as invalid dimensions, P storage,
+  /// bounds or update indices.
   InvalidData(String)
   /// A setting is out of range.
   InvalidSettings(String)
-  /// The KKT matrix could not be factorised: P is not positive
-  /// semidefinite.
+  /// KKT factorisation failed or its factors are invalid.
   NonConvexProblem
 }
 

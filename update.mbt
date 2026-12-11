@@ -2,8 +2,14 @@
 // osqp_warm_start, osqp_update_data_vec, osqp_update_data_mat; Apache-2.0).
 
 ///|
-/// Starts the next solve from `x` and/or `y` (given in the original,
-/// unscaled problem). `z` is set to `A x`.
+/// Copies supplied starting iterates in the original problem units.
+/// `x` must have `n` entries and `y` must have `m` entries. After both
+/// length checks pass, the solver scales the supplied iterates if scaling
+/// is enabled and recomputes its internal `z = A x` when `x` was supplied.
+///
+/// The solver enables warm starting before validating lengths. It checks and
+/// copies `x` before checking `y`. An invalid `y` can therefore leave an
+/// already copied `x` in original units, with the old `y` and `z`.
 pub fn Solver::warm_start(
   self : Solver,
   x? : FixedArray[Double],
@@ -53,8 +59,18 @@ fn Solver::reset_info(self : Solver) -> Unit {
 }
 
 ///|
-/// Replaces `q`, `l` and/or `u` (in original units). Changing bounds may
-/// change which constraints are equalities and so refactor the KKT matrix.
+/// Copies supplied vectors in the original problem units. `q` must have
+/// `n` entries and each supplied bound must have `m` entries. Omitted
+/// vectors keep their values. Use IEEE infinities or `-infty` / `infty`
+/// for missing lower or upper bounds.
+///
+/// The solver sets `info.status` to `Unsolved` and clears `info.rho_updates`
+/// before validation. It checks the bounds after clamping and scaling, then
+/// installs them before checking the length of `q`. If per-constraint rho
+/// is enabled, a change of constraint type triggers a KKT refactorisation.
+/// A refactorisation failure leaves the new bounds and rho data in place and
+/// the KKT factors invalid. An invalid `q` length can leave valid new bounds
+/// and their KKT updates in place.
 pub fn Solver::update_data_vec(
   self : Solver,
   q? : FixedArray[Double],
@@ -171,9 +187,17 @@ fn validate_matrix_update(
 ///|
 /// Updates P (upper triangle) and/or A in original units, with a fixed pattern.
 /// `px_idx` and `ax_idx` select zero-based positions in the CSC value arrays.
-/// For each supplied value array, omitting its indices replaces all values.
+/// Each supplied index array needs a corresponding value array with one value
+/// per index and at most as many indices as stored entries.
+/// Omitting indices with a supplied value array requires a full replacement.
 /// Indexed writes use the order given, including repeated positions.
-/// If refactorisation fails, correct the values before calling `solve` again.
+///
+/// Both matrices' lengths and indices are validated before any data changes.
+/// The solver copies the values into its own matrices, rescales the problem
+/// if enabled, then refactorises the KKT matrix and resets the solve status
+/// and rho update count. A refactorisation failure raises `NonConvexProblem`
+/// with the new values and invalid KKT factors in place. Correct the values
+/// with a successful update before solving again.
 pub fn Solver::update_data_mat(
   self : Solver,
   px? : FixedArray[Double],
