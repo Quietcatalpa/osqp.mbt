@@ -165,3 +165,96 @@ test "errors name the line" {
     ),
   )
 }
+
+///|
+test "CRLF errors use physical line numbers" {
+  let text = "NAME X\r\n\r\n* comment\r\nROWS\r\n N obj\r\nCOLUMNS\r\n\t\r\n\ta missing one\r\nENDATA\r\n"
+  let error : @qps.QpsError? = try {
+    ignore(@qps.parse(text))
+    None
+  } catch {
+    err => Some(err)
+  }
+  assert_eq(error, Some(Syntax(line=8, message="\"one\" is not a number")))
+}
+
+///|
+test "duplicate entries keep their accumulation and declaration order" {
+  let text =
+    #|NAME ORDER
+    #|ROWS
+    #| N cost
+    #| N free
+    #| E zrow
+    #| L arow
+    #| G zrow
+    #|COLUMNS
+    #| z cost 1e16 zrow 3
+    #| a free 99 arow 2
+    #| z cost 1 zrow 4
+    #| z cost -1e16 arow 3
+    #| a cost 4 zrow 5
+    #|ENDATA
+  let p = @qps.parse(text)
+  assert_eq(p.var_names, ["z", "a"])
+  assert_eq(p.con_names, ["zrow", "arow", "zrow"])
+  assert_eq(p.q, [0.0, 4.0])
+  assert_eq(p.a.to_dense(), [[0.0, 0.0], [3.0, 2.0], [7.0, 5.0]])
+}
+
+///|
+test "ENDATA discards later headers and records" {
+  let text =
+    #|NAME FIRST PROBLEM
+    #|ROWS
+    #| N cost
+    #|COLUMNS
+    #| z cost 2
+    #|ENDATA
+    #| z cost one
+    #|NAME REPLACEMENT
+    #|UNKNOWN
+  let p = @qps.parse(text)
+  assert_eq(p.name, "FIRST PROBLEM")
+  assert_eq(p.var_names, ["z"])
+  assert_eq(p.q, [2.0])
+}
+
+///|
+test "empty input and EOF without ENDATA are accepted" {
+  let empty = @qps.parse("")
+  assert_eq(empty.name, "")
+  assert_eq(empty.p.n, 0)
+  assert_eq(empty.a.m, 0)
+  let p = @qps.parse("ROWS\n N cost\nCOLUMNS\n z cost 2")
+  assert_eq(p.var_names, ["z"])
+  assert_eq(p.q, [2.0])
+}
+
+///|
+test "column markers and quadratic lookups keep error priority" {
+  let inputs : Array[(String, @qps.QpsError)] = [
+    (
+      "COLUMNS\n x 'MARKER' 'INTORG' extra",
+      Unsupported(line=2, message="integer markers are not supported"),
+    ),
+    (
+      "ROWS\n N cost\nCOLUMNS\n x cost 0\nQUADOBJ\n x missing one",
+      UnknownName(line=6, name="missing"),
+    ),
+    (
+      "QMATRIX\n missing one",
+      Syntax(line=2, message="QMATRIX lines have 3 fields"),
+    ),
+  ]
+  for input in inputs {
+    let (text, expected) = input
+    let error : @qps.QpsError? = try {
+      ignore(@qps.parse(text))
+      None
+    } catch {
+      err => Some(err)
+    }
+    assert_eq(error, Some(expected))
+  }
+}

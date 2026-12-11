@@ -245,7 +245,7 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*golden*_test.mbt` files. The suite has 111 tests, including 74 golden cases.
+`*golden*_test.mbt` files. The suite has 116 tests, including 74 golden cases.
 
 | Component | Reference | Result |
 |---|---|---|
