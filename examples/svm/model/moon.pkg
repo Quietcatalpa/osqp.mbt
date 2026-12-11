@@ -1,0 +1,4 @@
+import {
+  "Quietcatalpa/osqp",
+  "Quietcatalpa/osqp/csc",
+}

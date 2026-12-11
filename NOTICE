@@ -13,7 +13,7 @@ University of Oxford.
 The indexed matrix update also follows the C sources distributed with
 OSQP Python 1.1.3 (https://pypi.org/project/osqp/1.1.3/, Apache-2.0).
 That package provides the reference solver for the indexed update,
-iteration history, index tracking, Lasso and reviewer quick start golden data.
+iteration history, index tracking, Lasso, SVM and reviewer quick start golden data.
 
 The index-tracking returns are synthetic and generated with NumPy 2.2.6.
 SciPy 1.15.3 SLSQP supplies an independent optimum for verification.
@@ -24,6 +24,12 @@ The Lasso sample is synthetic and generated with NumPy 2.2.6.
 SciPy 1.15.3 constructs the reference QP matrices. The independent coordinate
 descent code follows the soft-thresholding update described by Friedman,
 Hastie and Tibshirani (2010), Journal of Statistical Software 33(1), equations (5)–(8).
+See THIRD_PARTY_LICENSES/Python-Verification-Tools.md.
+
+The soft-margin SVM sample is synthetic and generated with NumPy 2.2.6.
+SciPy 1.15.3 independently solves the primal with trust-constr.
+The soft-margin formulation is described by Cortes and Vapnik (1995),
+Machine Learning 20, 273–297 (https://doi.org/10.1007/BF00994018).
 See THIRD_PARTY_LICENSES/Python-Verification-Tools.md.
 
 QDLDL (https://github.com/osqp/qdldl, v0.1.8)

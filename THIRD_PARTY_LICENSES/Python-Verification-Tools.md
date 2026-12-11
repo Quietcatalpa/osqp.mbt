@@ -1,11 +1,12 @@
 # Python verification tools
 
-NumPy 2.2.6 generates the synthetic sample data for the index-tracking and
-Lasso examples. NumPy is distributed under the BSD 3-Clause license.
+NumPy 2.2.6 generates the synthetic sample data for the index-tracking,
+Lasso and soft-margin SVM examples. NumPy is distributed under the BSD 3-Clause license.
 [NumPy 2.2.6 license](https://github.com/numpy/numpy/blob/v2.2.6/LICENSE.txt).
 
-SciPy 1.15.3 provides the SLSQP reference optimum for index tracking
-and constructs the Lasso reference QP matrices.
+SciPy 1.15.3 provides the SLSQP reference optimum for index tracking,
+constructs the Lasso and SVM reference QP matrices, and provides the
+independent SVM primal solution through `trust-constr`.
 SciPy is distributed under the BSD 3-Clause license.
 [SciPy 1.15.3 license](https://github.com/scipy/scipy/blob/v1.15.3/LICENSE.txt).
 

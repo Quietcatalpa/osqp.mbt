@@ -883,6 +883,150 @@ test "Lasso path agrees with independent coordinate descent" {{
 """)
 
 
+# ---------------------------------------------------------------- Soft-margin SVM
+def svm_sample(seed):
+    rng = np.random.default_rng(seed)
+    points_per_class = 6
+    labels = np.repeat([-1.0, 1.0], points_per_class)
+    scale = 8
+    center_offset = np.array([5, 2])
+    jitter = rng.integers(-scale, scale + 1, size=(labels.size, center_offset.size))
+    points = (jitter + labels[:, None] * center_offset) / scale
+    return points, labels
+
+
+def svm_osqp_dual(points, labels, penalty, settings):
+    import osqp
+
+    n = labels.size
+    signed_points = labels[:, None] * points
+    P = sp.csc_matrix(np.triu(signed_points @ signed_points.T))
+    A = sp.csc_matrix(np.vstack((np.eye(n), labels)))
+    model = osqp.OSQP()
+    model.setup(P, -np.ones(n), A, np.zeros(n + 1), np.r_[np.full(n, penalty), 0.0],
+                verbose=False, **settings)
+    result = model.solve()
+    if result.info.status != "solved":
+        raise ValueError(f"SVM dual: OSQP returned {result.info.status}")
+    return result
+
+
+def svm_scipy_primal(points, labels, penalty):
+    from scipy.optimize import LinearConstraint, minimize
+
+    n, dimensions = points.shape
+    # Variables are (w, b, slack). Require y_i (w*x_i + b) + slack_i >= 1
+    # and slack_i >= 0, then minimize ||w||^2 / 2 + C sum(slack).
+    margin_rows = np.column_stack((labels[:, None] * points, labels, np.eye(n)))
+    hessian = np.diag(np.r_[np.ones(dimensions), np.zeros(n + 1)])
+    cost = np.r_[np.zeros(dimensions + 1), np.full(n, penalty)]
+    constraints = LinearConstraint(
+        np.vstack((margin_rows, np.eye(cost.size)[dimensions + 1:])),
+        np.r_[np.ones(n), np.zeros(n)],
+        np.inf,
+    )
+    result = minimize(
+        lambda z: 0.5 * (z @ hessian @ z) + cost @ z,
+        np.r_[np.zeros(dimensions + 1), np.ones(n)],
+        jac=lambda z: hessian @ z + cost,
+        hess=lambda z: hessian,
+        constraints=constraints,
+        method="trust-constr",
+        options=dict(gtol=1e-12, initial_barrier_parameter=1e-9, initial_barrier_tolerance=1e-9),
+    )
+    if not result.success:
+        raise ValueError(f"SVM primal: SciPy returned {result.message}")
+    return result.x[:dimensions], float(result.x[dimensions])
+
+
+def check_svm_kkt(points, labels, penalty, alpha, support_tolerance, tolerance):
+    w = (alpha * labels) @ points
+    scores = points @ w
+    free = (alpha > support_tolerance) & (alpha < penalty - support_tolerance)
+    if not free.any():
+        raise ValueError("SVM sample must have free support vectors")
+    b = float(np.mean((labels - scores)[free]))
+    margins = labels * (scores + b)
+    slack = np.maximum(0.0, 1.0 - margins)
+    # w = sum(alpha_i y_i x_i) and slack = max(0, 1 - margin) satisfy weight
+    # stationarity and primal feasibility. Check equality, box and complementarity.
+    violation = float(max(
+        abs(alpha @ labels), np.max(-alpha), np.max(alpha - penalty),
+        np.max(np.abs(alpha * (margins + slack - 1.0))),
+        np.max(np.abs((penalty - alpha) * slack)),
+    ))
+    if not violation <= tolerance:
+        raise ValueError(f"SVM KKT violation {violation:.3e} exceeds {tolerance:.3e}")
+    return w, b, violation
+
+
+def write_svm_tests(osqp_checks, w, b, support_vectors, accuracy, tolerance):
+    write_mbt("golden_svm_gen_test.mbt", fr"""
+///|
+test "golden OSQP soft-margin SVM dual" {{
+  let (_, solver) = @svm.solve()
+{osqp_checks}
+}}
+
+///|
+test "soft-margin SVM agrees with independent primal solution" {{
+  let (fit, _) = @svm.solve()
+  let (wx, wy) = fit.w
+  let tolerance = {mbt_float(tolerance)}
+  assert_true((wx - ({mbt_float(w[0])})).abs() <= tolerance, msg="w[0]=\{{wx}}")
+  assert_true((wy - ({mbt_float(w[1])})).abs() <= tolerance, msg="w[1]=\{{wy}}")
+  assert_true((fit.b - ({mbt_float(b)})).abs() <= tolerance, msg="b=\{{fit.b}}")
+  assert_eq(fit.support_vectors, {support_vectors})
+  assert_eq(fit.training_accuracy, {mbt_float(accuracy)})
+}}
+""")
+
+
+def gen_svm():
+    seed = 20261211
+    penalty = 0.5
+    support_tolerance = 1e-7
+    classifier_tolerance = 1e-6
+    settings = dict(eps_abs=1e-9, eps_rel=1e-9, polishing=True)
+    points, labels = svm_sample(seed)
+    result = svm_osqp_dual(points, labels, penalty, settings)
+    w, b, kkt_violation = check_svm_kkt(
+        points, labels, penalty, result.x, support_tolerance, support_tolerance,
+    )
+    independent_w, independent_b = svm_scipy_primal(points, labels, penalty)
+    classifier_error = max(float(np.max(np.abs(w - independent_w))), abs(b - independent_b))
+    if not classifier_error <= classifier_tolerance:
+        raise ValueError(f"SVM classifier differs from SciPy by {classifier_error:.3e}")
+    support_vectors = int(np.count_nonzero(result.x > support_tolerance))
+    predictions = np.where(points @ independent_w + independent_b >= 0.0, 1.0, -1.0)
+    accuracy = float(np.mean(predictions == labels))
+    checks, record = result_code(result)
+    write_json("solver", "svm", dict(
+        seed=seed, points=points.tolist(), labels=labels.tolist(), penalty=penalty,
+        settings=settings, support_tolerance=support_tolerance, osqp=reference_record(result, record),
+        fit=dict(w=w.tolist(), b=b, support_vectors=support_vectors, training_accuracy=accuracy),
+        kkt_violation=kkt_violation, classifier_tolerance=classifier_tolerance,
+        scipy_primal=dict(w=independent_w.tolist(), b=independent_b),
+        classifier_error=classifier_error,
+    ))
+    rows = "\n".join(f"  ({mbt_float(x)}, {mbt_float(y)})," for x, y in points)
+    write_mbt("examples/svm/model/sample_data.mbt", f"""
+///|
+let points : FixedArray[(Double, Double)] = [
+{rows}
+]
+
+///|
+let labels : FixedArray[Double] = {mbt_floats(labels)}
+
+///|
+let penalty : Double = {mbt_float(penalty)}
+""")
+    write_svm_tests(checks, independent_w, independent_b, support_vectors, accuracy, classifier_tolerance)
+    print(f"  SVM: classifier error {classifier_error:.3e}, KKT violation {kkt_violation:.3e}")
+    return 2
+
+
 # ---------------------------------------------------------------- Maros-Meszaros (QPS)
 MM_OPTIMA = {"HS21": -9.99599999e01, "HS35": 1.11111111e-01, "HS35MOD": 2.50000000e-01,
              "HS51": 8.88178420e-16, "HS52": 5.32664756e00, "HS268": 5.73107049e-07,
@@ -1095,6 +1239,7 @@ def main():
     total += gen_qps()
     total += gen_tracking()
     total += gen_lasso()
+    total += gen_svm()
     total += gen_quickstart()
     print(f"{total} golden case(s)")
 

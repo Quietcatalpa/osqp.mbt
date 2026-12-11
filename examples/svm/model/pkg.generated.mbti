@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Quietcatalpa/osqp/examples/svm/model"
+
+import {
+  "Quietcatalpa/osqp",
+}
+
+// Values
+pub fn solve() -> (Fit, @osqp.Solver) raise
+
+// Errors
+
+// Types and methods
+pub struct Fit {
+  w : (Double, Double)
+  b : Double
+  support_vectors : Int32
+  training_accuracy : Double
+}
+
+// Type aliases
+
+// Traits

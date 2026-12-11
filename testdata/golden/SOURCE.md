@@ -60,6 +60,24 @@ relative objective tolerance of `1e-6`.
 [OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
 [NumPy, SciPy and coordinate descent references](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 
+## Soft-margin SVM
+
+`tools/gen_golden.py` uses NumPy 2.2.6 with seed `20261211` to draw
+two-dimensional jitter for six points in each class. It shifts the two
+class centers in opposite directions and writes the sample, labels and
+penalty to `examples/svm/model/sample_data.mbt`. The synthetic data and
+example code are distributed under the project's Apache-2.0 license.
+
+`solver/svm.json` records the inputs, settings and C solver results from
+OSQP Python 1.1.3. It also records the independent primal classifier from
+SciPy 1.15.3's `trust-constr` and the maximum analytic KKT violation of
+the recovered dual classifier. `golden_svm_gen_test.mbt` checks the status,
+diagnostics and solution vectors bit for bit with OSQP, and compares the
+classifier's weights and bias to the primal solution within `1e-6`.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
+[NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md),
+[Cortes and Vapnik's soft-margin formulation](https://link.springer.com/article/10.1007/BF00994018).
+
 ## Maros–Mészáros QPS
 
 `maros_meszaros/maros_meszaros.json` records the seven bundled problems and
