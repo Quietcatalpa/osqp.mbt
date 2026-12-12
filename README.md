@@ -125,6 +125,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 - [API at a glance](#api-at-a-glance)
 - [How it works](#how-it-works)
 - [How it is verified](#how-it-is-verified)
+  - [Tested backends](#tested-backends)
   - [Maros–Mészáros results](#marosmészáros-results)
   - [What the comparison found in OSQP itself](#what-the-comparison-found-in-osqp-itself)
 - [Performance](#performance)
@@ -156,7 +157,7 @@ subject to  l <= Ax <= u          (P positive semidefinite)
 ```
 
 The port includes its sparse LDLᵀ factorisation (QDLDL) and fill-reducing ordering (AMD).
-The wasm-gc and JavaScript backends run the same MoonBit implementation and pass the golden
+The wasm-gc, JavaScript and wasm backends run the same MoonBit implementation and pass the golden
 comparisons against the original C solver, including iterations, objective, x and y.
 
 Quadratic programs sit underneath portfolio optimisation (mean-variance, minimum variance, index
@@ -669,7 +670,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Input validation | OSQP 1.1.3 Python setup exceptions and builtin update return codes | expected error variants and messages, with checks for unchanged solver state after rejected inputs |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
-| QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc and JS. The table below compares objectives with the published optima. |
+| QPS reader + solver | 7 Maros–Mészáros problems | CSC data equal an independent Python reader, and solve results match OSQP 1.1.3 bit for bit on wasm-gc, JS and wasm. The table below compares objectives with the published optima. |
 | Reviewer quick start | OSQP 1.1.3, one synthetic three-asset portfolio | Solver results **bit for bit**. The scripts normalize CRLF to LF on both sides before comparing the full CLI report with the captured output. |
 | Portfolio example | SciPy SLSQP | weights within 2e-5, volatility within 1e-6 |
 | Index tracking example | OSQP 1.1.3 and SciPy SLSQP 1.15.3, one case with a binding turnover limit | all solver comparisons **bit for bit**, tracking variance within 1e-9 of SLSQP |
@@ -685,15 +686,29 @@ copy of the project.
 python -m pip install -r tools/requirements.txt
 python tools/gen_golden.py
 moon fmt
-moon test --target wasm-gc
-moon test --target js
 ```
 
+Run the [backend test commands](#tested-backends) after regenerating the fixtures.
 Compare the 36 JSON files under `testdata/golden/`, the ten generated test files matching
 `*_gen_test.mbt`, and the `sample_data.mbt` files under `examples/tracking/model`,
 `examples/lasso/model`, `examples/svm/model` and `examples/mpc/model` with the original fixtures.
 Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
 if needed.
+
+### Tested backends
+
+The full test suite passes on WebAssembly GC (`wasm-gc`), JavaScript (`js`),
+and WebAssembly without GC (`wasm`) with MoonBit 0.1.20261207. CI runs the
+suite on each target. With the MoonBit dependencies cached, run:
+
+```bash
+moon test --frozen --target wasm-gc
+moon test --frozen --target js
+moon test --frozen --target wasm
+```
+
+CI also runs an experimental `native` test job on Ubuntu. Failures in that
+job are allowed.
 
 ### Coverage
 
@@ -727,7 +742,7 @@ objective difference of about 0.000205 produces a large relative error.
 | QPTEST | 2 | 2 | solved | 75 | 4.371875 | 4.371875 | 0.000e+00 | Yes | 6.08 | 17.05 |
 <!-- maros-meszaros-table:end -->
 
-“Yes” covers both backends. The comparison checks status, iterations, polishing
+The table's bitwise results cover wasm-gc and JS. The comparison checks status, iterations, polishing
 status, ρ updates, objectives, residuals, the gap, ρ estimate, primal-dual
 integral, relative KKT error, solution vectors, and infeasibility certificates.
 OSQP's unavailable-value sentinel is mapped to NaN before comparison.

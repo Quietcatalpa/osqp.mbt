@@ -7,3 +7,4 @@ coverage/
 .moonagent/
 __pycache__/
 .venv/
+/COMMIT_MSG.txt
