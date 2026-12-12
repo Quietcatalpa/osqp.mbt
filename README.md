@@ -146,7 +146,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 | Ordering | `Quietcatalpa/osqp/amd` | SuiteSparse approximate minimum degree ordering (`valid`, `order`) for symmetric patterns |
 | QPS & CLI | `Quietcatalpa/osqp/qps`, `cli`, `cmd/main` | Free-MPS + `QUADOBJ`/`QMATRIX` reader, `to_osqp()`, CLI solver for `.QPS` files |
 | Examples | `examples/{frontier,tracking,lasso,svm,mpc}` | Portfolio efficient frontier, index tracking, Lasso path, soft-margin SVM, 1D cart MPC |
-| Verification | `tools/gen_golden.py`, `tools/maros_meszaros`, `tools/qps_parse_bench` | Bit-for-bit golden checks against OSQP 1.1.3 & QDLDL 0.1.9.post1, independent SciPy/Python checks, solver & parser benchmarks |
+| Verification | `tools/gen_golden.py`, `tools/bench_solver.py`, `tools/qps_parse_bench` | Bit-for-bit golden checks against OSQP 1.1.3 & QDLDL 0.1.9.post1, independent SciPy/Python checks, solver & parser benchmarks |
 
 ## Why
 
@@ -753,15 +753,15 @@ objective difference of about 0.000205 produces a large relative error.
 [Published optima and QPS provenance](testdata/maros_meszaros/SOURCE.md).
 
 <!-- maros-meszaros-table:start -->
-| Problem | Variables | Constraints | Status | Iterations | Objective | Published optimum | Relative error | Bitwise vs OSQP 1.1.3 | wasm-gc (&micro;s) | JS (&micro;s) |
-|---|---:|---:|---|---:|---:|---:|---:|---|---:|---:|
-| HS21 | 2 | 1 | solved | 75 | -99.96 | -99.9599999 | 1.000e-09 | Yes | 7.17 | 18.44 |
-| HS268 | 5 | 5 | solved | 250 | 0.000205924912734 | 5.73107049e-07 | 3.583e+02 | Yes | 46.21 | 116.48 |
-| HS35 | 3 | 1 | solved | 50 | 0.111111111111 | 0.111111111 | 1.000e-09 | Yes | 5.47 | 15.52 |
-| HS35MOD | 3 | 1 | solved | 50 | 0.25 | 0.25 | 0.000e+00 | Yes | 5.26 | 16.56 |
-| HS51 | 5 | 3 | solved | 50 | 8.881784197e-16 | 8.8817842e-16 | 3.376e-10 | Yes | 8.13 | 25.32 |
-| HS52 | 5 | 3 | solved | 50 | 5.32664756447 | 5.32664756 | 8.392e-10 | Yes | 8.75 | 23.28 |
-| QPTEST | 2 | 2 | solved | 75 | 4.371875 | 4.371875 | 0.000e+00 | Yes | 6.08 | 17.05 |
+| Problem | Variables | Constraints | Status | Iterations | Objective | Published optimum | Relative error | Bitwise vs OSQP 1.1.3 |
+|---|---:|---:|---|---:|---:|---:|---:|---|
+| HS21 | 2 | 1 | solved | 75 | -99.96 | -99.9599999 | 1.000e-09 | Yes |
+| HS268 | 5 | 5 | solved | 250 | 0.000205924912734 | 5.73107049e-07 | 3.583e+02 | Yes |
+| HS35 | 3 | 1 | solved | 50 | 0.111111111111 | 0.111111111 | 1.000e-09 | Yes |
+| HS35MOD | 3 | 1 | solved | 50 | 0.25 | 0.25 | 0.000e+00 | Yes |
+| HS51 | 5 | 3 | solved | 50 | 8.881784197e-16 | 8.8817842e-16 | 3.376e-10 | Yes |
+| HS52 | 5 | 3 | solved | 50 | 5.32664756447 | 5.32664756 | 8.392e-10 | Yes |
+| QPTEST | 2 | 2 | solved | 75 | 4.371875 | 4.371875 | 0.000e+00 | Yes |
 <!-- maros-meszaros-table:end -->
 
 The table's bitwise results cover wasm-gc and JS. The comparison checks status, iterations, polishing
@@ -769,8 +769,7 @@ status, ρ updates, objectives, residuals, the gap, ρ estimate, primal-dual
 integral, relative KKT error, solution vectors, and infeasibility certificates.
 OSQP's unavailable-value sentinel is mapped to NaN before comparison.
 
-With the verification dependencies installed, regenerate the table with
-`python tools/gen_maros_table.py --write`.
+The [performance commands](#performance) regenerate this table alongside the timing table.
 
 ### What the comparison found in OSQP itself
 
@@ -784,13 +783,61 @@ With the verification dependencies installed, regenerate the table with
 
 ## Performance
 
-The Maros–Mészáros wasm-gc and JS timings above report median wall-clock microseconds per
-`Solver::solve()`, including polishing. For each case and backend, the runner prepares 128 fresh
-solvers per batch, times their solves with MoonBit's monotonic clock, and divides by 128, reporting
-the median of 11 batches after four warmup batches. File I/O, parsing, setup, compilation, and
-process startup are outside the timed interval. Measurements used release builds on Windows
-(build 26300), Intel Core i9-14900HX, MoonBit 0.1.20261207 with `moonrun` for wasm-gc, and
-Node.js 24.15.0 for JS.
+Measured on the author's Windows laptop (Windows 11 build 26300, Intel Core i9-14900HX).
+The MoonBit runs use `--release` with `moon` and `moonrun` 0.1.20261207 and Node.js
+24.15.0. The C reference uses the builtin algebra in OSQP Python 1.1.3 with Python
+3.13.5, NumPy 2.2.6, and SciPy 1.15.3.
+
+Both implementations receive the same CSC matrices, vectors and case settings.
+The suite reuses the seeded random QPs and 40-asset portfolio from the solver
+goldens, plus the seven Maros–Mészáros cases. The constraint counts below include
+the variable-bound rows passed to the solver. Both MoonBit targets match the
+live C reference bit for bit, with the unavailable-value sentinel normalized
+as in the golden tests.
+
+Each batch times one cold solve on each of 128 fresh solver instances. The table
+reports the median of 11 batches after four warmup batches, in wall-clock
+microseconds per solve. The timed loops use MoonBit's monotonic clock and
+Python's `perf_counter_ns()` around the C binding's solve calls. They include
+polishing when enabled and the calls from Python into C. Input generation,
+file I/O, parsing, setup, Python result-object construction, bitwise validation,
+compilation and process startup happen outside the timed intervals. OSQP's
+HS268 polishing notice is captured in memory during its solve.
+
+<!-- solver-performance-table:start -->
+| Problem | Variables | Constraints | Status | Iterations | wasm-gc (&micro;s) | JS (&micro;s) | C OSQP 1.1.3 (&micro;s) |
+|---|---:|---:|---|---:|---:|---:|---:|
+| random_qp_5x8 | 5 | 8 | solved | 100 | 14.47 | 36.82 | 25.04 |
+| random_qp_10x15 | 10 | 15 | primal infeasible | 75 | 23.36 | 54.93 | 33.79 |
+| random_qp_30x40 | 30 | 40 | solved | 75 | 93.42 | 207.18 | 111.51 |
+| random_qp_60x90 | 60 | 90 | solved | 200 | 683.53 | 2877.39 | 904.53 |
+| random_qp_tight_eps | 40 | 60 | solved | 150 | 264.07 | 1260.72 | 338.27 |
+| portfolio_40_assets | 46 | 47 | solved | 75 | 70.98 | 350.15 | 81.31 |
+| HS21 | 2 | 3 | solved | 75 | 5.47 | 29.92 | 16.46 |
+| HS268 | 5 | 10 | solved | 250 | 74.06 | 204.75 | 75.62 |
+| HS35 | 3 | 4 | solved | 50 | 9.07 | 27.20 | 13.68 |
+| HS35MOD | 3 | 4 | solved | 50 | 9.78 | 26.62 | 13.74 |
+| HS51 | 5 | 8 | solved | 50 | 15.47 | 41.05 | 17.98 |
+| HS52 | 5 | 8 | solved | 50 | 15.65 | 44.22 | 17.54 |
+| QPTEST | 2 | 4 | solved | 75 | 11.02 | 46.28 | 17.35 |
+<!-- solver-performance-table:end -->
+
+In the recorded laptop measurements, JS was slower than the C package on every
+case, and wasm-gc was faster on the cases shown, with HS268 switching order
+across repeated runs. With identical solver iteration counts, these timings
+reflect the cost of executing the same sparse operations in each runtime,
+including the C package's binding and built-in profiling overhead.
+
+From the repository root, put `moon`, `moonrun` and `node` on PATH and use
+MoonBit's cached dependencies. The Python runner invokes both MoonBit release
+targets and the C solver. The second command regenerates both README tables
+and saves the individual batch samples.
+
+```bash
+python -m pip install -r tools/requirements.txt
+python tools/bench_solver.py
+python tools/gen_maros_table.py --write --samples _build/solver-benchmark-samples.json
+```
 
 The QPS parser benchmark reports median microseconds per `qps.parse()` for
 4,000 and 20,000 variables, each with one constraint per variable. Each batch
@@ -799,8 +846,8 @@ nonzeros. The median uses 11 batches after four warmup batches. Text generation,
 file I/O, compilation, `to_osqp()` and solving are outside the timed interval.
 
 ```bash
-moon run --release --target wasm-gc tools/qps_parse_bench
-moon run --release --target js tools/qps_parse_bench
+moon run --frozen --release --target wasm-gc tools/qps_parse_bench
+moon run --frozen --release --target js tools/qps_parse_bench
 ```
 
 ## Not in scope
@@ -849,6 +896,9 @@ the review of every component are the author's.
   [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 * The QPS benchmark uses [synthetic input generated by the runner](tools/qps_parse_bench/main.mbt),
   distributed under this project's Apache-2.0 license.
+* The solver benchmark reuses the [seeded random QPs and portfolio model](tools/gen_golden.py)
+  from this Apache-2.0 project and the [existing Maros–Mészáros files](testdata/maros_meszaros/SOURCE.md).
+  [Verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 * SciPy 1.15.3 (BSD-3-Clause) provides the independent SLSQP optimum for the tracking sample.
   [SciPy SLSQP](https://docs.scipy.org/doc/scipy-1.15.3/reference/optimize.minimize-slsqp.html),
   [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).

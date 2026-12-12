@@ -1,100 +1,71 @@
-"""Run the Maros-Meszaros benchmark and print or refresh the README table."""
+"""Run the solver benchmark and print or refresh both README result tables."""
 
 import argparse
 import json
-import math
-import statistics
-import struct
-import subprocess
+import sys
 
-from gen_golden import GOLDEN, MM_SETTINGS, ROOT
+import osqp
 
-
-TARGETS = ("wasm-gc", "js")
-START = "<!-- maros-meszaros-table:start -->"
-END = "<!-- maros-meszaros-table:end -->"
+from bench_solver import TARGETS, add_samples_argument, check_parity, render_performance_table, run_suite, write_samples
+from gen_golden import GOLDEN, ROOT
 
 
-def run_benchmark(target, names):
-    settings = [str(MM_SETTINGS[k]) for k in ("eps_abs", "eps_rel", "polishing", "max_iter")]
-    paths = [f"testdata/maros_meszaros/{name}.QPS" for name in names]
-    result = subprocess.run(
-        ["moon", "run", "--frozen", "--release", "--target", target,
-         "tools/maros_meszaros", "--", *settings, *paths],
-        cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8",
-    )
-    return dict(zip(names, json.loads(result.stdout), strict=True))
-
-
-def from_bits(bits):
-    return struct.unpack(">d", struct.pack(">q", int(bits)))[0]
-
-
-def same_bits(bits, expected):
-    if expected is None or math.isnan(expected):
-        return math.isnan(from_bits(bits))
-    return struct.pack(">q", int(bits)) == struct.pack(">d", expected)
-
-
-def matches_golden(row, golden):
-    actual, expected = row["record"], golden["record"]
-    for field in ("status", "iter", "rho_updates", "status_polish"):
-        if actual[field] != expected[field]:
-            return False
-    for field in ("values", "x", "y", "prim_inf_cert", "dual_inf_cert"):
-        got, want = actual[field], expected[field]
-        if len(got) != len(want) or not all(same_bits(a, b) for a, b in zip(got, want)):
-            return False
-    return all(same_bits(row[k], golden[k]) for k in ("c0", "objective"))
-
-
-def summary(row):
-    return row["n"], row["m"], row["record"]["status"], row["record"]["iter"], row["objective"]
-
-
-def render_table(golden, results):
+def render_maros_table(golden, runs):
     lines = [
         "| Problem | Variables | Constraints | Status | Iterations | Objective | Published optimum | "
-        "Relative error | Bitwise vs OSQP 1.1.3 | wasm-gc (&micro;s) | JS (&micro;s) |",
-        "|---|---:|---:|---|---:|---:|---:|---:|---|---:|---:|",
+        "Relative error | Bitwise vs OSQP 1.1.3 |",
+        "|---|---:|---:|---|---:|---:|---:|---:|---|",
     ]
-    for name, reference in golden.items():
-        wasm, js = (results[target][name] for target in TARGETS)
-        if summary(wasm) != summary(js):
-            raise ValueError(f"{name}: backends disagree on the reported solve")
-        n, m, status, iterations, objective_bits = summary(wasm)
-        if (n, m) != (reference["n"], reference["m"]):
-            raise ValueError(f"{name}: QPS dimensions differ from the reference")
-        objective = from_bits(objective_bits)
-        optimum = reference["published"]
+    for name, expected in golden.items():
+        # Golden dimensions count source QPS rows. Setup also gets one bound row
+        # per variable, as in the original independent QPS reader.
+        reference = expected | {"m": expected["m"] + expected["n"]}
+        for target in TARGETS:
+            check_parity(name, target, runs[target][name], reference)
+        objective = runs["c"][name]["objective"]
+        record = runs["c"][name]["record"]
+        optimum = expected["published"]
         relative_error = abs(objective - optimum) / abs(optimum) if optimum else None
         relative = "&mdash;" if relative_error is None else f"{relative_error:.3e}"
-        matching = [target for target in TARGETS if matches_golden(results[target][name], reference)]
-        parity = {0: "No", 1: ", ".join(matching) + " only", 2: "Yes"}[len(matching)]
-        elapsed = [statistics.median(row["samples_us"]) for row in (wasm, js)]
         lines.append(
-            f"| {name} | {n} | {m} | {status} | {iterations} | {objective:.12g} | {optimum:.10g} | "
-            f"{relative} | {parity} | {elapsed[0]:.2f} | {elapsed[1]:.2f} |"
+            f"| {name} | {expected['n']} | {expected['m']} | {record['status']} | {record['iter']} | "
+            f"{objective:.12g} | {optimum:.10g} | {relative} | Yes |"
         )
     return "\n".join(lines)
 
 
+def replace_table(readme, name, table):
+    start = f"<!-- {name}:start -->"
+    end = f"<!-- {name}:end -->"
+    before, marker, remainder = readme.partition(start)
+    _, closing_marker, after = remainder.partition(end)
+    if not marker or not closing_marker:
+        raise ValueError(f"README.md is missing the {name} markers")
+    return f"{before}{start}\n{table}\n{end}{after}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="replace the generated table in README.md")
+    parser.add_argument("--write", action="store_true", help="replace both generated tables in README.md")
+    add_samples_argument(parser)
     args = parser.parse_args()
-    golden_path = GOLDEN / "maros_meszaros" / "maros_meszaros.json"
-    golden = json.loads(golden_path.read_text(encoding="utf-8"))
-    results = {target: run_benchmark(target, golden) for target in TARGETS}
-    table = render_table(golden, results)
-    if args.write:
-        readme = ROOT / "README.md"
-        before, _, old_table_and_after = readme.read_text(encoding="utf-8").partition(START)
-        if not old_table_and_after or END not in old_table_and_after:
-            raise ValueError("README.md is missing the generated table markers")
-        _, _, after = old_table_and_after.partition(END)
-        readme.write_text(f"{before}{START}\n{table}\n{END}{after}", encoding="utf-8", newline="\n")
-    print(table)
+    try:
+        golden_path = GOLDEN / "maros_meszaros" / "maros_meszaros.json"
+        golden = json.loads(golden_path.read_text(encoding="utf-8"))
+        runs = run_suite()
+        maros = render_maros_table(golden, runs)
+        performance = render_performance_table(runs)
+        if args.samples:
+            write_samples(args.samples, runs)
+        if args.write:
+            path = ROOT / "README.md"
+            readme = path.read_text(encoding="utf-8")
+            readme = replace_table(readme, "maros-meszaros-table", maros)
+            readme = replace_table(readme, "solver-performance-table", performance)
+            path.write_text(readme, encoding="utf-8", newline="\n")
+        print(maros, performance, sep="\n\n")
+    except (OSError, RuntimeError, ValueError, osqp.OSQPException) as error:
+        sys.exit(f"benchmark error: {error}")
 
 
 if __name__ == "__main__":

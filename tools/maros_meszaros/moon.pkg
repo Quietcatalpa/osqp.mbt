@@ -1,8 +1,9 @@
 import {
   "Quietcatalpa/osqp",
-  "Quietcatalpa/osqp/qps",
+  "Quietcatalpa/osqp/csc",
   "moonbitlang/core/bench",
   "moonbitlang/core/env",
+  "moonbitlang/core/int",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
   "moonbitlang/x/fs",
