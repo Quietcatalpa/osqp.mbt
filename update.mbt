@@ -4,6 +4,8 @@
 ///|
 /// Copies supplied starting iterates (`x` and/or `y`) in the original problem
 /// units and enables `settings.warm_starting`.
+/// With the default settings, a second `solve()` already starts from the
+/// preceding iterates. Use `warm_start` to supply your own starting point.
 ///
 /// Parameters:
 /// - `x`: optional primal starting point of length `n`.
@@ -260,6 +262,8 @@ fn validate_matrix_update(
 ///   of `P` and `A`. When supplied, the corresponding value array must have the
 ///   same length; when omitted with a value array, all stored entries of that
 ///   matrix must be supplied. Indexed writes occur in the given order.
+///   On the original CSC inputs, `p.x` and `a.x` show that value order.
+///   Only existing entries can be changed. `from_dense` skips zeros.
 ///
 /// Both matrices' lengths and indices are validated before any data changes,
 /// then the solver rescales if enabled, refactorises the KKT matrix, and resets

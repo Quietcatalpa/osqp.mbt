@@ -454,6 +454,7 @@ fn set_rho_vec(
 /// Parameters:
 /// - `p`: `n x n` upper triangle of symmetric `P` in CSC form (`n > 0`) with
 ///   strictly increasing row indices within each column.
+///   For a full symmetric matrix, call `CscMatrix::from_dense(rows).triu()`.
 /// - `q`: linear cost vector of length `n`.
 /// - `a`: `m x n` constraint matrix in CSC form (`m >= 0`).
 /// - `l`, `u`: lower and upper bound vectors of length `m` with no `NaN`s and
@@ -1214,9 +1215,11 @@ fn Solver::store_solution(self : Solver) -> Unit {
 /// Runs ADMM until termination criteria hold, infeasibility is detected, or
 /// `max_iter` is reached (OSQP `osqp_solve`).
 ///
-/// Read the status and diagnostics in `self.info` and the primal/dual vectors
-/// (or infeasibility certificates) in `self.solution`. Copy `solution.x`,
-/// `solution.y` or the certificate arrays to retain them across solves.
+/// This method returns `Unit`. Read `self.info.status` before reporting an
+/// optimum. `Solved` meets the requested tolerances and `SolvedInaccurate`
+/// meets relaxed tolerances. Read the corresponding primal and dual vectors
+/// in `self.solution` or use its certificate fields for infeasible statuses.
+/// Copy the solution or certificate arrays you need after the next solve.
 ///
 /// Errors:
 /// - `OsqpError::NonConvexProblem` if the main KKT factors are invalid at

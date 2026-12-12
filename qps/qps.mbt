@@ -38,7 +38,7 @@ pub struct QpsProblem {
   c0 : Double
   /// Constraint matrix (rows in the order of the ROWS section).
   a : @csc.CscMatrix
-  /// Row bounds.
+  /// Row lower bounds.
   cl : FixedArray[Double]
   /// Row upper bounds.
   cu : FixedArray[Double]
@@ -53,8 +53,8 @@ pub struct QpsProblem {
 ///
 /// Returns `(P, q, A, l, u)` with constraint rows first followed by one
 /// identity row per variable carrying its bounds (using +/- infinity where
-/// unbounded), sharing `self.p` and `self.q`. The objective constant is
-/// available separately in `self.c0`.
+/// unbounded), sharing `self.p` and `self.q`. Add `self.c0` to the solver's
+/// reported objective to recover the objective in the QPS file.
 ///
 /// Errors:
 /// - Propagates `@csc.CscError::LengthMismatch` from `CscMatrix::vstack` if
@@ -63,12 +63,13 @@ pub struct QpsProblem {
 /// Example:
 /// ```mbt check
 /// test {
-///   let text = "NAME TOY\nROWS\n N obj\n G c1\nCOLUMNS\n x obj 1.0 c1 1.0\nRHS\n rhs c1 2.0\nQUADOBJ\n x x 2.0\nENDATA"
+///   let text = "NAME TOY\nROWS\n N obj\n G c1\nCOLUMNS\n x obj 1.0 c1 1.0\nRHS\n rhs c1 2.0 obj -3.0\nQUADOBJ\n x x 2.0\nENDATA"
 ///   let prob = @qps.parse(text)
 ///   let (p, q, a, l, _u) = prob.to_osqp()
 ///   inspect("\{p.n}x\{a.m}", content="1x2")
 ///   inspect(q[0], content="1")
 ///   inspect(l[0], content="2")
+///   inspect(prob.c0, content="3")
 /// }
 /// ```
 pub fn QpsProblem::to_osqp(

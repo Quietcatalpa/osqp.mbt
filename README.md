@@ -20,27 +20,92 @@ A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
 
 ## Install
 
+From your MoonBit project root, add the module from Mooncakes.
+
 ```bash
 moon add Quietcatalpa/osqp
 ```
 
-## Quick start
-
-Solve the standard OSQP documentation QP in three steps (`P` upper-triangular CSC, `A` CSC, `Solver::setup`, `solve`):
+In the package that calls the solver, add the imports to `moon.pkg`.
+For the Quick start, use `cmd/main/moon.pkg` and save the program as
+`cmd/main/main.mbt`. Use its `fn main` as the package entry point.
+Merge the imports into the existing `import` block if present and keep any
+existing executable declaration.
 
 ```moonbit
-let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [0.0, 2.0]])              // upper triangle of P
-let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
-let s = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7])
-s.solve()
+import {
+  "Quietcatalpa/osqp" @osqp,
+  "Quietcatalpa/osqp/csc" @csc,
+}
+
+pkgtype(kind: "executable")
 ```
 
+### Use a local checkout
+
+With MoonBit 0.1.20261207, list the checkout in your project's `moon.work`.
+In `moon.mod`, declare `"Quietcatalpa/osqp@0.1.0"` in the `import` block.
+From your project root, run `moon work init` if you do not have a
+`moon.work`, then add both modules. The `.` member selects your project.
+
+```bash
+moon work use . "/path/to/osqp.mbt"
 ```
+
+For an offline build, include a local copy of the checkout's `moonbitlang/x@0.5.10`
+dependency as a workspace member if your workspace cache does not already have
+it. For example, if the checkout already has it cached, run
+`moon work use "/path/to/osqp.mbt/.mooncakes/moonbitlang/x"`.
+Use the same `moon.pkg` imports and run commands as for the registry dependency.
+
+## Quick start
+
+Solve the standard OSQP documentation problem `minimize ½ xᵀPx + qᵀx`
+subject to `l ≤ Ax ≤ u`. The arguments to `setup` are `P`, `q`, `A`,
+`l` and `u` in that order. Use `triu()` to extract the upper triangle of
+the symmetric Hessian `P` from the full matrix below. Each row of
+`A` has a lower bound and an upper bound. Equal bounds make the first row
+an equality. Use `-@osqp.infty` or `@osqp.infty` for an open side.
+
+```moonbit
+///|
+fn main {
+  try {
+    let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [1.0, 2.0]]).triu()
+    let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+    let solver = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
+      1.0, 0.7, 0.7,
+    ])
+    solver.solve()
+    if solver.info.status is (Solved | SolvedInaccurate) {
+      let x = solver.solution.x
+      println(
+        "\{solver.info.status.message()} after \{solver.info.iter} iterations, objective \{solver.info.obj_val}",
+      )
+      println("x = \{x[0]}, \{x[1]}")
+    } else {
+      println(solver.info.status.message())
+    }
+  } catch {
+    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
+      println("error: \{message}")
+    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
+    @csc.BadColumnPointers(message)
+    | @csc.BadRowIndex(message)
+    | @csc.LengthMismatch(message) => println("error: \{message}")
+    err => println("error: \{err}")
+  }
+}
+```
+
+Run `moon run --frozen cmd/main` from your project root.
+
+```text
 solved after 25 iterations, objective 1.8796620463400857
 x = 0.30137570387082474, 0.6983956863817343
 ```
 
-These are the exact numbers OSQP 1.1.3 prints, bit for bit.
+The iteration count, objective and solution match OSQP 1.1.3.
 
 ## Contents
 
@@ -49,6 +114,7 @@ These are the exact numbers OSQP 1.1.3 prints, bit for bit.
 - [Detailed usage](#detailed-usage)
   - [Updating data and warm starting](#updating-data-and-warm-starting)
   - [Iteration history](#iteration-history)
+  - [Reading QPS from code](#reading-qps-from-code)
   - [Command line (QPS files)](#command-line-qps-files)
 - [Examples](#examples)
   - [Efficient frontier](#efficient-frontier)
@@ -106,40 +172,79 @@ sparse QP solver with linear constraints, infeasibility detection and a standard
 
 ### Updating data and warm starting
 
-Update one stored value of `P` on the solver from [Quick start](#quick-start) and solve again.
-Index `1` selects the off-diagonal entry in the CSC upper triangle of `P`:
+The solver from [Quick start](#quick-start) reuses its previous iterates by
+default. To supply your own starting point, use `solver.warm_start(x=..., y=...)`
+with primal or dual values in the original problem units. Call
+`solver.cold_start()` to clear the iterates before the next solve.
+
+To update the off-diagonal Hessian entry, use `px_idx=[1]`. The upper
+triangle of this `P` has the stored values `[4.0, 1.0, 2.0]` in column
+order. Indices address the zero-based positions in `p.x`, so a coordinate
+must already have a stored entry. `from_dense` skips zeros.
+Copy `solution.x` if you need it after the next solve.
+
+Keep the imports, setup and `catch` block from Quick start. Replace the
+code from `solver.solve()` through the end of its enclosing `try` body
+with the following, then run `moon run --frozen cmd/main` again.
 
 ```moonbit
-s.update_data_mat(px=[1.35], px_idx=[1])
-s.solve()
+solver.solve()
+if solver.info.status is (Solved | SolvedInaccurate) {
+  let previous_x = solver.solution.x.copy()
+  solver.update_data_mat(px=[1.35], px_idx=[1])
+  solver.solve()
+  if solver.info.status is (Solved | SolvedInaccurate) {
+    let x = solver.solution.x
+    println(
+      "\{solver.info.status.message()} after \{solver.info.iter} iterations, objective \{solver.info.obj_val}",
+    )
+    println("x = \{x[0]}, \{x[1]}")
+    println("previous x = \{previous_x[0]}, \{previous_x[1]}")
+  } else {
+    println(solver.info.status.message())
+  }
+} else {
+  println(solver.info.status.message())
+}
 ```
 
-```
+```text
 solved after 50 iterations, objective 1.9533858219602305
 x = 0.2996658497486443, 0.7003338824690873
+previous x = 0.30137570387082474, 0.6983956863817343
 ```
 
 ### Iteration history
 
-Use the same `p` and `a` to print the convergence history. Each line shows
-the iteration, primal residual, dual residual, current base ρ and duality gap.
+To print convergence history, keep the Quick start imports, `p`, `a`
+and `catch` block. Replace the code from `let solver =` through the end
+of the `try` body with the following. Set the options before calling
+`setup`, which copies the settings. Each line shows the iteration, primal
+residual, dual residual, current base ρ and duality gap.
 
 ```moonbit
 let settings = @osqp.Settings::new()
 settings.record_history = true
 settings.check_termination = 5
 let solver = @osqp.Solver::setup(
-  p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [1.0, 0.7, 0.7], settings~,
+  p,
+  [1.0, 1.0],
+  a,
+  [1.0, 0.0, 0.0],
+  [1.0, 0.7, 0.7],
+  settings~,
 )
 solver.solve()
 if solver.info.iteration_history is Some(history) {
   for point in history {
-    println("\{point.iter}  \{point.prim_res}  \{point.dual_res}  \{point.rho}  \{point.duality_gap}")
+    println(
+      "\{point.iter}  \{point.prim_res}  \{point.dual_res}  \{point.rho}  \{point.duality_gap}",
+    )
   }
 }
 ```
 
-```
+```text
 5  1.4423685058986986  25.93248132975288  0.1  -26.061360761617074
 10  0.22588166599056195  2.016505906873064  0.1  2.6864013621784735
 15  0.02647682633715484  0.15680298272210047  0.1  -0.21817487804987173
@@ -154,12 +259,69 @@ polishing succeeds, an additional entry with `polished = true` records the
 refined result at the same iteration. The last entry matches the final
 iteration, residuals and gap in `info`.
 
+### Reading QPS from code
+
+To solve QPS input in your application, keep the `@osqp` import in
+`cmd/main/moon.pkg` and use `"Quietcatalpa/osqp/qps" @qps` in place of the
+`@csc` import. The parser takes the file contents as a `String`. Call
+`to_osqp()` for the five solver inputs, including the variable-bound rows,
+and add `problem.c0` when reporting the original objective.
+
+Save this program to `cmd/main/main.mbt` and run `moon run --frozen cmd/main`.
+The QPS data below represents `minimize x² + x + 3` with `x ≥ 2`.
+
+```moonbit
+///|
+fn main {
+  let text =
+    #|NAME TOY
+    #|ROWS
+    #| N obj
+    #| G c1
+    #|COLUMNS
+    #| x obj 1.0 c1 1.0
+    #|RHS
+    #| rhs c1 2.0 obj -3.0
+    #|QUADOBJ
+    #| x x 2.0
+    #|ENDATA
+  try {
+    let problem = @qps.parse(text)
+    let (p, q, a, l, u) = problem.to_osqp()
+    let settings = @osqp.Settings::new()
+    settings.polishing = true
+    let solver = @osqp.Solver::setup(p, q, a, l, u, settings~)
+    solver.solve()
+    println("\{problem.name}: \{solver.info.status.message()}")
+    if solver.info.status is (Solved | SolvedInaccurate) {
+      println("\{problem.var_names[0]} = \{solver.solution.x[0]}")
+      println("objective = \{solver.info.obj_val + problem.c0}")
+    }
+  } catch {
+    @qps.Syntax(line~, message~) | @qps.Unsupported(line~, message~) =>
+      println("QPS line \{line}: \{message}")
+    @qps.UnknownName(line~, name~) =>
+      println("QPS line \{line}: unknown name \{name}")
+    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
+      println("error: \{message}")
+    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
+    err => println("error: \{err}")
+  }
+}
+```
+
+```text
+TOY: solved
+x = 2.0000000000000004
+objective = 9
+```
+
 ### Command line (QPS files)
 
 Solve any free-MPS QPS file directly from the command line:
 
 ```bash
-moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
 ```
 
 ```
@@ -370,7 +532,7 @@ the applied acceleration, the iteration counts and the final state bit for bit.
 |---|---|
 | `@csc.CscMatrix::from_dense(rows)`, `from_triplets(m, n, rows, cols, vals)` | build canonical CSC, sorting row indices and summing duplicate triplets |
 | `@osqp.Solver::setup(p, q, a, l, u, settings~)` | copy the input, prepare the problem and factorise the KKT matrix |
-| `solver.solve()` | run ADMM and read the result in `solver.solution` and `solver.info` |
+| `solver.solve()` | run ADMM and return `Unit`. Read the status and diagnostics in `solver.info` and the solution or certificates in `solver.solution`. |
 | `solver.warm_start(x~, y~)`, `solver.cold_start()` | supply unscaled starting iterates or reset them to zero |
 | `solver.update_data_vec(q~, l~, u~)` | replace the linear cost or bounds in original units |
 | `solver.update_data_mat(px~, ax~, px_idx~, ax_idx~)` | replace stored P or A values in original units on the existing sparsity pattern |
@@ -380,8 +542,9 @@ the applied acceleration, the iteration counts and the final state bit for bit.
 | `info.status` | `Solved`, `SolvedInaccurate`, `PrimalInfeasible`, `PrimalInfeasibleInaccurate`, `DualInfeasible`, `DualInfeasibleInaccurate`, `MaxIterReached`, `NonConvex`, `Unsolved` |
 | `@qps.parse(text)`, `problem.to_osqp()` | parse QPS text and return `(P, q, A, l, u)` for setup, including variable-bound rows. The separate objective constant is `problem.c0`. |
 
-The labelled arguments shown with `~` are optional. Omitting `settings` uses
-`Settings::new()`.
+The labelled arguments shown with `~` are optional. Use `name=value` for
+an explicit argument, or `name~` to pass a variable of the same name.
+Omitting `settings` uses `Settings::new()`.
 
 Supply P as square CSC containing only its upper triangle, with strictly
 increasing row indices within each column. For a full symmetric matrix,
@@ -422,7 +585,9 @@ A solve that skips polishing can retain the previous polishing status.
 ### Error handling
 
 Solver calls raise `OsqpError`. `InvalidData` and `InvalidSettings` carry a
-message naming the offending input. The CLI prints that message for setup
+message naming the offending input. Match the error variant to extract the
+message, as shown in [Quick start](#quick-start). Printing the generic caught
+error displays the variant name alone. The CLI prints the message for setup
 errors. Infeasibility and iteration limits are reported through `info.status`.
 
 | Call | Checks that raise `InvalidData` |

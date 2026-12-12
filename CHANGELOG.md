@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Documented installation and package imports for external MoonBit projects,
+  including an offline local checkout. Verified the Quick start, indexed
+  matrix updates with warm starting, and QPS parsing and solving from a
+  separate project.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
