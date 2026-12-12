@@ -125,6 +125,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 - [API at a glance](#api-at-a-glance)
 - [How it works](#how-it-works)
 - [How it is verified](#how-it-is-verified)
+  - [Random differential tests](#random-differential-tests)
   - [Tested backends](#tested-backends)
   - [Maros–Mészáros results](#marosmészáros-results)
   - [What the comparison found in OSQP itself](#what-the-comparison-found-in-osqp-itself)
@@ -658,8 +659,8 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*_gen_test.mbt` files. The test suite runs 236 tests in `moon test`: 209 unit and golden tests across `*_test.mbt` files
-(79 generated reference tests and 130 handwritten unit and validation tests), 1 whitebox test
+`*_gen_test.mbt` files. The test suite runs 452 tests in `moon test`. It includes 425 unit and golden tests across `*_test.mbt` files
+(295 generated reference tests and 130 handwritten unit and validation tests), 1 whitebox test
 (`tools/qps_parse_bench/synthetic_wbtest.mbt`), and 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |
@@ -667,6 +668,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | QDLDL factorisation | C QDLDL inside the `qdldl` Python package (0.1.9.post1), 7 matrices (KKT matrices with pivots from 1e-6 to 3e6) | L and D **bit for bit**; etree and pattern equal the definition of fill-in |
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
+| Random differential tests | OSQP 1.1.3, 216 seeded problems and 396 solves | status, iterations, polishing status, ρ updates, objectives, gap, residuals, ρ estimate, primal-dual integral, relative KKT error, x, y and both certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Input validation | OSQP 1.1.3 Python setup exceptions and builtin update return codes | expected error variants and messages, with checks for unchanged solver state after rejected inputs |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
@@ -689,11 +691,31 @@ moon fmt
 ```
 
 Run the [backend test commands](#tested-backends) after regenerating the fixtures.
-Compare the 36 JSON files under `testdata/golden/`, the ten generated test files matching
+Compare the 37 JSON files under `testdata/golden/`, the eleven generated test files matching
 `*_gen_test.mbt`, and the `sample_data.mbt` files under `examples/tracking/model`,
 `examples/lasso/model`, `examples/svm/model` and `examples/mpc/model` with the original fixtures.
 Use LF line endings as specified in `.gitattributes`, normalizing CRLF to LF before comparison
 if needed.
+
+### Random differential tests
+
+Seed `7201` produces six independent problems for every pairing of six problem
+families and six solver settings profiles. The generated problems have 2–14
+variables and up to 32 constraint rows, including zero-row problems. The
+generator samples the sparse matrix density parameter from `0.12` to `0.68`.
+The families cover strictly convex QPs with mixed bounds, unconstrained QPs,
+bounded LPs, primal infeasibility, unbounded objectives, and QP update sequences.
+Mixed bounds include equalities, lower-only, upper-only, two-sided and free rows.
+
+The settings profiles cover defaults, frequent termination checks with tighter
+tolerances, unscaled fixed scalar ρ, polishing with the gap check disabled,
+scaled termination with KKT-error-based ρ adaptation and polishing, and cold
+starts with termination checked only at the iteration limit. The 36 update
+sequences run a solve after changing `q`, `l` and `u`, explicitly warm-starting
+`x` and `y`, replacing all of P's stored values and selected entries of A,
+warm-starting `y` alone, and changing ρ. The tests use the same unavailable-value
+normalization as the other OSQP goldens.
+[Generator and fixture provenance](testdata/golden/SOURCE.md#random-differential-tests).
 
 ### Tested backends
 
@@ -808,7 +830,7 @@ the review of every component are the author's.
   A. Bemporad, S. Boyd (2020), "OSQP: an operator splitting solver for quadratic programs",
   *Mathematical Programming Computation* 12, 637–672.
 * OSQP Python 1.1.3, Apache-2.0. Its bundled C sources are the reference for input validation and indexed matrix updates,
-  and its C solver generates golden results including the indexed update, iteration history, index tracking, Lasso, SVM, cart MPC, Maros–Mészáros, and reviewer cases.
+  and its C solver generates golden results including the random differential, indexed update, iteration history, index tracking, Lasso, SVM, cart MPC, Maros–Mészáros, and reviewer cases.
   [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
   [golden data provenance](testdata/golden/SOURCE.md).
 * QDLDL v0.1.8, https://github.com/osqp/qdldl — Apache-2.0.
@@ -821,6 +843,10 @@ the review of every component are the author's.
 * The synthetic index-tracking returns are part of this Apache-2.0 project. NumPy 2.2.6
   (BSD-3-Clause) generates the seeded returns. [NumPy random generator](https://numpy.org/doc/2.2/reference/random/generator.html),
   [sample and golden provenance](testdata/golden/SOURCE.md).
+* The random differential inputs are synthetic and distributed under this project's Apache-2.0 license.
+  NumPy 2.2.6 and SciPy 1.15.3 (both BSD-3-Clause) generate the seeded samples and sparse matrices.
+  [Random differential provenance](testdata/golden/SOURCE.md#random-differential-tests),
+  [verification tool licenses](THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
 * The QPS benchmark uses [synthetic input generated by the runner](tools/qps_parse_bench/main.mbt),
   distributed under this project's Apache-2.0 license.
 * SciPy 1.15.3 (BSD-3-Clause) provides the independent SLSQP optimum for the tracking sample.

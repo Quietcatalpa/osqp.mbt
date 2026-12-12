@@ -508,48 +508,179 @@ def solver_cases():
     return cases
 
 
-def gen_solver():
+def solver_step_code(model, kind, args):
+    if kind == "update_mat":
+        model.update(**{
+            key: np.array(values, dtype=np.int32 if key.endswith("_idx") else np.float64)
+            for key, values in args.items()
+        })
+        parts = ", ".join(
+            f"{key.lower()}={mbt_ints(values) if key.endswith('_idx') else mbt_floats(values)}"
+            for key, values in args.items()
+        )
+        return f"  solver.update_data_mat({parts})"
+    if kind == "update_rho":
+        model.update_settings(**args)
+        return f"  solver.update_rho({mbt_float(args['rho'])})"
+
+    parts = ", ".join(f"{key}={mbt_floats(values)}" for key, values in args.items())
+    if kind == "update_vec":
+        model.update(**args)
+        return f"  solver.update_data_vec({parts})"
+    if kind == "warm_start":
+        model.warm_start(**args)
+        return f"  solver.warm_start({parts})"
+    raise ValueError(f"unknown solver operation: {kind}")
+
+
+def solver_reference_run(problem, settings, steps, *, record_result):
     import osqp
 
+    P, q, A, l, u = problem
+    model = osqp.OSQP(algebra="builtin")
+    model.setup(P.copy(), q, A.copy(), l, u, verbose=False, **settings)
+    lines = [settings_code(settings), solver_setup_code(*problem)]
+    records = []
+    for step in [None, *steps]:
+        if step is not None:
+            lines.append(solver_step_code(model, *step))
+        result = model.solve(raise_error=False)
+        code, base_record = result_code(result)
+        lines += ["  solver.solve()", code]
+        records.append(record_result(result, base_record))
+    return lines, records
+
+
+def solver_test_code(name, lines):
+    return f'\n///|\ntest "golden osqp {name}" {{\n' + "\n".join(lines) + "\n}\n"
+
+
+def gen_solver():
     body = []
     payload = {}
-    for name, (P, q, A, l, u), settings, steps in solver_cases():
-        model = osqp.OSQP()
-        model.setup(P.copy(), q, A.copy(), l, u, verbose=False, **settings)
-        res = model.solve()
-        code, rec = result_code(res)
-        records = [rec]
-        lines = [settings_code(settings), solver_setup_code(P, q, A, l, u), "  solver.solve()", code]
-        for kind, args in steps:
-            if kind == "update_vec":
-                model.update(**args)
-                parts = ", ".join(f"{k}={mbt_floats(v)}" for k, v in args.items())
-                lines.append(f"  solver.update_data_vec({parts})")
-            elif kind == "warm_start":
-                model.warm_start(**args)
-                parts = ", ".join(f"{k}={mbt_floats(v)}" for k, v in args.items())
-                lines.append(f"  solver.warm_start({parts})")
-            elif kind == "update_mat":
-                model.update(**{
-                    key: np.array(values, dtype=np.int32 if key.endswith("_idx") else np.float64)
-                    for key, values in args.items()
-                })
-                parts = ", ".join(
-                    f"{key.lower()}={mbt_ints(values) if key.endswith('_idx') else mbt_floats(values)}"
-                    for key, values in args.items()
-                )
-                lines.append(f"  solver.update_data_mat({parts})")
-            res = model.solve()
-            code, rec = result_code(res)
-            records.append(rec)
-            lines += ["  solver.solve()", code]
+    for name, problem, settings, steps in solver_cases():
+        lines, records = solver_reference_run(problem, settings, steps, record_result=lambda _, base: base)
         payload[name] = records
-        body.append(f"""
-///|
-test "golden osqp {name}" {{
-""" + "\n".join(lines) + "\n}\n")
+        body.append(solver_test_code(name, lines))
     write_json("solver", "solver", payload)
     write_mbt("golden_solver_gen_test.mbt", "".join(body))
+    return len(body)
+
+
+DIFFERENTIAL_SEED = 7201
+DIFFERENTIAL_REPLICATES = 6
+DIFFERENTIAL_VARIABLES = (2, 14)
+DIFFERENTIAL_ROWS = (5, 20)
+DIFFERENTIAL_DENSITY = (0.12, 0.68)
+DIFFERENTIAL_FAMILIES = ("mixed_qp", "unconstrained", "bounded_lp", "primal_infeasible", "unbounded", "updates")
+DIFFERENTIAL_SETTINGS = {
+    "default": {},
+    "frequent_checks": dict(check_termination=7, adaptive_rho_interval=14, eps_abs=1e-6, eps_rel=1e-6),
+    "fixed_scalar": dict(scaling=0, rho_is_vec=0, adaptive_rho=0, rho=0.3, alpha=1.25, sigma=1e-5),
+    "polished": dict(scaling=3, polishing=1, polish_refine_iter=5, check_dualgap=0),
+    "scaled_kkt": dict(scaled_termination=1, adaptive_rho=3, adaptive_rho_interval=10,
+                       adaptive_rho_fraction=0.5, polishing=1, polish_refine_iter=0),
+    "final_check_cold": dict(check_termination=0, max_iter=400, warm_starting=0, adaptive_rho_interval=40),
+}
+
+
+def differential_bounds(rng, A, mixed_rows):
+    witness = rng.uniform(-1.0, 1.0, A.shape[1])
+    ax = A @ witness
+    l = ax - rng.uniform(0.25, 1.5, A.shape[0])
+    u = ax + rng.uniform(0.25, 1.5, A.shape[0])
+    # Shuffle the row types while ensuring each is present. All rows share a feasible witness.
+    row_order = rng.permutation(mixed_rows)
+    l[row_order[0::5]] = ax[row_order[0::5]]
+    u[row_order[0::5]] = l[row_order[0::5]]
+    l[row_order[1::5]] = -np.inf
+    u[row_order[2::5]] = np.inf
+    l[row_order[3::5]], u[row_order[3::5]] = -np.inf, np.inf
+    return l, u
+
+
+def differential_problem(rng, family):
+    n = int(rng.integers(*DIFFERENTIAL_VARIABLES, endpoint=True))
+    m = 0 if family == "unconstrained" else int(rng.integers(*DIFFERENTIAL_ROWS, endpoint=True))
+    density = float(rng.uniform(*DIFFERENTIAL_DENSITY))
+    P, q, A, _, _ = random_qp(rng, n, m, density, kinds=False, lp=family == "bounded_lp")
+    # Sort before measuring the CSC positions for any subsequent indexed updates.
+    P.sort_indices()
+    A.sort_indices()
+    l, u = differential_bounds(rng, A, m)
+    if family == "primal_infeasible":
+        # The same nonzero linear form must be >= 1 and <= -1.
+        row = A.getrow(rng.choice(A.nonzero()[0]))
+        A = sp.vstack([A, row, row], format="csc")
+        l, u = np.append(l, [1.0, -np.inf]), np.append(u, [np.inf, -1.0])
+    if family == "unbounded":
+        # Add a variable absent from the Hessian and constraints with strictly negative linear cost.
+        P = sp.block_diag([P, sp.csc_matrix((1, 1))], format="csc")
+        A = sp.hstack([A, sp.csc_matrix((m, 1))], format="csc")
+        q = np.append(q, -rng.uniform(0.5, 2.0))
+    return (P, q, A, l, u), density
+
+
+def differential_steps(rng, problem):
+    P, q, A, l, u = problem
+    m, n = A.shape
+    # Loosen both bounds, including equalities, so these settings exercise rho-vector refactors.
+    widen = rng.uniform(0.05, 0.25, m)
+    position = rng.choice(A.nnz, size=min(2, A.nnz), replace=False)
+    return [
+        ("update_vec", dict(q=q + rng.uniform(-0.25, 0.25, n), l=l - widen, u=u + widen)),
+        ("warm_start", dict(x=rng.standard_normal(n), y=rng.standard_normal(m))),
+        ("update_mat", dict(Px=P.data * rng.uniform(0.75, 1.25),
+                            Ax=A.data[position] * rng.uniform(0.9, 1.1, len(position)), Ax_idx=position)),
+        ("warm_start", dict(y=rng.standard_normal(m))),
+        ("update_rho", dict(rho=float(rng.uniform(0.05, 0.4)))),
+    ]
+
+
+def nullable_floats(values):
+    return [float(value) if math.isfinite(value) else None for value in values]
+
+
+def differential_result(result, base_record):
+    record = reference_record(result, base_record)
+    for key in ("values", "x", "y"):
+        record[key] = nullable_floats(record[key])
+    return record
+
+
+def differential_case_record(problem, density, settings_profile, settings, steps, records):
+    P, q, A, l, u = problem
+
+    def matrix_record(M):
+        return dict(shape=list(M.shape), indptr=M.indptr.tolist(), indices=M.indices.tolist(), data=M.data.tolist())
+
+    def step_arg(key, value):
+        if key == "rho":
+            return value
+        return value.tolist() if key.endswith("_idx") else nullable_floats(value)
+
+    operations = [dict(operation=kind, args={key: step_arg(key, value) for key, value in args.items()})
+                  for kind, args in steps]
+    return dict(density=density, settings_profile=settings_profile, settings=settings,
+                P=matrix_record(P), q=q.tolist(), A=matrix_record(A), l=nullable_floats(l), u=nullable_floats(u),
+                initial=records[0], steps=[dict(op, expected=record) for op, record in zip(operations, records[1:], strict=True)])
+
+
+def gen_random_differential():
+    rng = np.random.default_rng(DIFFERENTIAL_SEED)
+    body = []
+    cases = {}
+    for family, (profile, settings), replicate in product(
+        DIFFERENTIAL_FAMILIES, DIFFERENTIAL_SETTINGS.items(), range(1, DIFFERENTIAL_REPLICATES + 1)
+    ):
+        name = f"{family}_{profile}_{replicate:02d}"
+        problem, density = differential_problem(rng, family)
+        steps = differential_steps(rng, problem) if family == "updates" else []
+        lines, records = solver_reference_run(problem, settings, steps, record_result=differential_result)
+        cases[name] = differential_case_record(problem, density, profile, settings, steps, records)
+        body.append(solver_test_code(f"random {name}", lines))
+    write_json("solver", "random_differential", dict(seed=DIFFERENTIAL_SEED, cases=cases))
+    write_mbt("golden_random_differential_gen_test.mbt", "".join(body))
     return len(body)
 
 
@@ -1366,6 +1497,7 @@ def main():
     total = gen_qdldl()
     total += gen_amd()
     total += gen_solver()
+    total += gen_random_differential()
     total += gen_iteration_history()
     total += gen_qps()
     total += gen_tracking()

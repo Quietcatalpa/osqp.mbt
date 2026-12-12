@@ -21,6 +21,20 @@ update. The reference is the built-in C solver distributed with OSQP Python
 1.1.3 under Apache-2.0. [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/),
 [license and attribution](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md).
 
+## Random differential tests
+
+`tools/gen_golden.py` generates 216 synthetic problems with seed `7201` using
+NumPy 2.2.6 and SciPy 1.15.3, both BSD-3-Clause. The synthetic inputs are
+distributed under the project's Apache-2.0 license. OSQP Python 1.1.3's
+built-in C solver (Apache-2.0) supplies the reference for each of the 396 solves.
+`solver/random_differential.json` records the matrices in CSC order, the bounds
+and costs, settings, update sequences and the result of each solve. Missing
+lower and upper bounds and unavailable result entries are stored as `null`.
+`golden_random_differential_gen_test.mbt` embeds the inputs and uses the shared
+bitwise assertions, including the established OSQP sentinel-to-NaN mapping.
+[OSQP license](../../THIRD_PARTY_LICENSES/OSQP-Apache-2.0.md),
+[NumPy and SciPy licenses](../../THIRD_PARTY_LICENSES/Python-Verification-Tools.md).
+
 ## Iteration history
 
 `solver/iteration_history.json` and `golden_iteration_history_gen_test.mbt`

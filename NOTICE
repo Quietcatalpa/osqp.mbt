@@ -13,7 +13,12 @@ University of Oxford.
 Input validation and indexed matrix updates also follow the C sources distributed with
 OSQP Python 1.1.3 (https://pypi.org/project/osqp/1.1.3/, Apache-2.0).
 That package provides the reference solver for the indexed update,
-iteration history, index tracking, Lasso, SVM, cart MPC and reviewer quick start golden data.
+iteration history, random differential, index tracking, Lasso, SVM, cart MPC and
+reviewer quick start golden data.
+
+The random differential inputs are synthetic. NumPy 2.2.6 generates the seeded
+samples and SciPy 1.15.3 builds the sparse matrices. See
+THIRD_PARTY_LICENSES/Python-Verification-Tools.md.
 
 The index-tracking returns are synthetic and generated with NumPy 2.2.6.
 SciPy 1.15.3 SLSQP supplies an independent optimum for verification.
