@@ -287,6 +287,9 @@ fn validate_data(
   }
   validate_vector_length("l", l, m)
   validate_vector_length("u", u, m)
+  validate_finite("q", q)
+  validate_finite("P", p.x)
+  validate_finite("A", a.x)
   for j in 0..<n {
     for k in p.p[j]..<p.p[j + 1] {
       if p.i[k] > j {
@@ -457,6 +460,7 @@ fn set_rho_vec(
 ///   For a full symmetric matrix, call `CscMatrix::from_dense(rows).triu()`.
 /// - `q`: linear cost vector of length `n`.
 /// - `a`: `m x n` constraint matrix in CSC form (`m >= 0`).
+/// - All stored matrix entries and linear costs must be finite.
 /// - `l`, `u`: lower and upper bound vectors of length `m` with no `NaN`s and
 ///   `l[i] <= u[i]` after clamping to `[-infty, infty]`. Use `-infty` /
 ///   `infty` (or IEEE infinities) for missing bounds.

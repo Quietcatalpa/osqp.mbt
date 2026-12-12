@@ -621,3 +621,58 @@ test "matrix update rejects A index 2" {
     solver.update_data_mat(ax=[3.0], ax_idx=[2])
   })
 }
+
+///|
+test "setup rejects non-finite costs and sparse matrix entries" {
+  for bad in [@double.not_a_number, 1.0 / 0.0, -1.0 / 0.0] {
+    assert_rejected(@osqp.InvalidData("q[1] must be finite"), () => {
+      validation_solver(q=[0.0, bad])
+    })
+    assert_rejected(@osqp.InvalidData("P[0] must be finite"), () => {
+      validation_solver(p=@csc.CscMatrix::diag(2, bad))
+    })
+    assert_rejected(@osqp.InvalidData("A[0] must be finite"), () => {
+      validation_solver(a=@csc.CscMatrix::diag(2, bad), l=[0.0, 0.0], u=[
+        1.0, 1.0,
+      ])
+    })
+  }
+}
+
+///|
+test "bad cost cannot change a valid bound in the same update" {
+  let s = validation_solver(q=[-1.0, -1.0])
+  s.solve()
+  assert_rejected(@osqp.InvalidData("q[0] must be finite"), () => {
+    s.update_data_vec(q=[@double.not_a_number, 0.0], u=[0.0])
+  })
+  assert_eq(s.info.status, @osqp.Solved)
+  s.solve()
+  assert_true((s.solution.x[0] - 0.5).abs() < 0.003)
+}
+
+///|
+test "nonfinite partial A update leaves the P factor usable" {
+  let s = validation_solver(q=[-1.0, -1.0])
+  s.solve()
+  assert_rejected(@osqp.InvalidData("A[0] must be finite"), () => {
+    s.update_data_mat(px=[4.0, 4.0], ax=[1.0 / 0.0], ax_idx=[1])
+  })
+  assert_eq(s.info.status, @osqp.Solved)
+  s.solve()
+  assert_true((s.solution.x[0] - 0.5).abs() < 0.003)
+}
+
+///|
+test "invalid warm start cannot poison future solves" {
+  let s = validation_solver()
+  assert_rejected(@osqp.InvalidData("x[1] must be finite"), () => {
+    s.warm_start(x=[1.0, @double.not_a_number])
+  })
+  assert_rejected(@osqp.InvalidData("y[0] must be finite"), () => {
+    s.warm_start(x=[3.0, 3.0], y=[-1.0 / 0.0])
+  })
+  s.solve()
+  assert_eq(s.info.status, @osqp.Solved)
+  assert_eq(s.solution.x[0], 0.0)
+}

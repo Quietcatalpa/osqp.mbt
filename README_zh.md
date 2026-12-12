@@ -1,0 +1,172 @@
+# osqp.mbt
+
+[English](README.md) · [评审任务](examples/quickstart/REQUEST.md) · [更新记录](CHANGELOG.md)
+
+用纯 MoonBit 求解稀疏凸二次规划。内核移植自 OSQP，支持热启动、原位更新、不可行性证书和解的精修。仓库名为 osqp.mbt，包名为 Quietcatalpa/osqp。
+
+## 评审快速上手
+
+从 QPS 文件读取一个含债券、股票和房地产投资信托的三资产配置问题。检查求解状态、迭代次数、原始与对偶残差，以及权重之和。
+
+安装 [MoonBit](https://www.moonbitlang.com/download)（验证版本 0.1.20261207），下载[仓库源码](https://github.com/Quietcatalpa/osqp.mbt)，进入包含 `moon.mod` 的根目录。首次运行需要能下载依赖，或已有 `moonbitlang/x@0.5.10` 缓存。按所用终端选一条命令运行。
+
+```bash
+bash examples/quickstart/run.sh
+```
+
+```powershell
+.\examples\quickstart\run.ps1
+```
+
+脚本把 [request.txt](examples/quickstart/request.txt) 中的参数传给命令行程序，统一换行符后，逐字比较[预期输出](examples/quickstart/expected_output.txt)。成功时显示 `OK: output matches expected_output.txt`。要查看原始结果，直接运行下方命令。
+
+```bash
+moon run --frozen cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-x
+```
+
+运行 75 次迭代后状态为 `solved`，三项权重之和约为 1。目标值对应输入文件定义的优化目标。
+
+```text
+problem     REVIEW_PORTFOLIO (3 variables, 2 constraints)
+status      solved
+iterations  75 (rho updated 1 times, polished)
+objective   4.92874e+00
+residuals   primal 6.28888e-16, dual 5.02430e-15
+  BONDS = 0.22463768115942023
+  STOCKS = 0.38405797101449274
+  REIT = 0.3913043478260869
+```
+
+## 作为依赖安装
+
+在自己的 MoonBit 项目根目录运行 `moon add Quietcatalpa/osqp`。本次验证使用的发布版本为 `0.1.0`，本文的评审脚本和未发布修复以仓库源码为准。离线使用时，在 `moon.mod` 的 `import` 中声明 `"Quietcatalpa/osqp@0.1.0"`，并在 `moon.work` 中列出当前项目、仓库和已缓存的 x 模块路径，详见[本地工作区配置](README.md#use-a-local-checkout)。
+
+将下列依赖合并到 `cmd/main/moon.pkg`。
+
+```moonbit
+import {
+  "Quietcatalpa/osqp" @osqp,
+  "Quietcatalpa/osqp/csc" @csc,
+}
+
+pkgtype(kind: "executable")
+```
+
+### 最小示例
+
+将下面的程序保存到 `cmd/main/main.mbt`，在自己的项目根目录运行 `moon run --frozen cmd/main`。
+
+```moonbit
+///|
+fn main {
+  try {
+    let p = @csc.CscMatrix::from_dense([[4.0, 1.0], [1.0, 2.0]]).triu()
+    let a = @csc.CscMatrix::from_dense([[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]])
+    let solver = @osqp.Solver::setup(p, [1.0, 1.0], a, [1.0, 0.0, 0.0], [
+      1.0, 0.7, 0.7,
+    ])
+    solver.solve()
+    if solver.info.status is (Solved | SolvedInaccurate) {
+      let x = solver.solution.x
+      println(
+        "\{solver.info.status.message()} after \{solver.info.iter} iterations, objective \{solver.info.obj_val}",
+      )
+      println("x = \{x[0]}, \{x[1]}")
+    } else {
+      println(solver.info.status.message())
+    }
+  } catch {
+    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
+      println("error: \{message}")
+    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
+    @csc.BadColumnPointers(message)
+    | @csc.BadRowIndex(message)
+    | @csc.LengthMismatch(message) => println("error: \{message}")
+    err => println("error: \{err}")
+  }
+}
+```
+
+运行结果如下。
+
+```text
+solved after 25 iterations, objective 1.8796620463400857
+x = 0.30137570387082474, 0.6983956863817343
+```
+
+
+## 建模与求解
+
+目标函数为 ½xᵀPx + qᵀx，约束为 l ≤ Ax ≤ u。P 应为对称半正定矩阵，传给求解器时只存上三角。上下界相等表示等式约束，单侧开放时使用 `-@osqp.infty` 或 `@osqp.infty`。
+
+| 步骤 | 接口与注意事项 |
+|---|---|
+| 构造矩阵 | `CscMatrix::from_dense` 跳过零元素。`from_triplets` 排序行索引并合并重复坐标 |
+| 初始化 | `Solver::setup(p, q, a, l, u)` 复制输入，准备缩放并分解 KKT 矩阵 |
+| 读取结果 | `solve()` 完成后先看 `info.status`，再按状态读取 `solution.x`、`solution.y` 或不可行性证书 |
+| 重复求解 | 默认沿用上一次迭代点。`warm_start` 接收原始单位的 x 或 y，`cold_start` 清零。若要保留旧解，请先复制 |
+| 修改参数 | `update_data_vec` 修改 q、l、u。`update_data_mat` 修改 P 或 A 的已有存储值，局部更新索引从 0 开始，对应 CSC 值数组的位置 |
+| 跟踪迭代 | 初始化前设置 `settings.record_history = true`，从 `info.iteration_history` 查看最近一次求解过程 |
+
+P、A 的存储值、q 和热启动向量必须有限。验证失败时，`InvalidData` 标明出错位置，求解器不会因为这些无效值而改写状态。上下界允许无穷，不能为 NaN。设置错误由 `InvalidSettings` 报告。若矩阵更新后重新分解失败，须重新检查问题并初始化求解器。不可行或迭代到达上限时请查看状态，不能把最后一次迭代直接当作最优解。
+
+### 命令行与应用示例
+
+读取自由格式 MPS 的 QPS 文件，支持 `QUADOBJ` 和 `QMATRIX`。`--eps` 同时设置绝对和相对容差，`--polish` 启用精修，`--show-x` 输出解向量。
+
+```bash
+moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run --frozen examples/frontier
+moon run --frozen examples/tracking
+moon run --frozen examples/lasso
+moon run --frozen examples/svm
+moon run --frozen examples/mpc
+```
+
+HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方差有效前沿、带换手约束的指数跟踪、Lasso 回归、线性软间隔支持向量机和一维小车模型预测控制。详见[接口声明](pkg.generated.mbti)和[更新及热启动代码](README.md#updating-data-and-warm-starting)。
+
+## 算法与验证
+
+求解器用 ADMM 迭代，结合 Ruiz 缩放、自适应 ρ、AMD 排序和 QDLDL 稀疏分解。求解过程中反复使用已有的分解结果。改变代价向量和改变矩阵数值所需的工作不同，后者可能触发重新分解。
+
+本轮每个后端均通过 456 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
+
+```bash
+moon fmt --check
+moon check --frozen --deny-warn
+moon test --frozen --target wasm-gc
+moon test --frozen --target js
+moon test --frozen --target wasm
+```
+
+216 个固定种子的随机问题共进行 396 次求解。对照 OSQP 1.1.3，逐位检查迭代次数、状态、残差、目标值、解向量及证书等结果。比较前统一处理参照实现的缺失值哨兵。另用 7 个 Maros–Mészáros 问题核对公开的最优值，详见[结果表](README.md#marosmészáros-results)与[数据来源](testdata/golden/SOURCE.md)。
+
+## 性能
+
+准备[指定 Python 依赖](tools/requirements.txt)，在源码根目录运行 `python tools/bench_solver.py`。作者的 Windows 笔记本使用 Moon 0.1.20261207、Node 24.15.0、Python 3.13、OSQP 1.1.3、NumPy 2.2.6 和 SciPy 1.15.3。两种 MoonBit 后端均用 release 构建。
+
+下表为每次冷启动求解的微秒数。每批 128 个已初始化的独立实例，预热 4 批后取 11 批的中位数。计时包括已开启的精修和 Python 调用 C 的开销，排除编译、初始化、文件读取、解析与结果核验。约束数包含变量边界转换出的行。
+
+| Problem | Variables | Constraints | Status | Iterations | wasm-gc (&micro;s) | JS (&micro;s) | C OSQP 1.1.3 (&micro;s) |
+|---|---:|---:|---|---:|---:|---:|---:|
+| random_qp_5x8 | 5 | 8 | solved | 100 | 28.85 | 73.15 | 24.66 |
+| random_qp_10x15 | 10 | 15 | primal infeasible | 75 | 45.14 | 108.23 | 33.78 |
+| random_qp_30x40 | 30 | 40 | solved | 75 | 191.81 | 413.91 | 119.05 |
+| random_qp_60x90 | 60 | 90 | solved | 200 | 1478.77 | 2976.22 | 923.69 |
+| random_qp_tight_eps | 40 | 60 | solved | 150 | 566.99 | 1207.48 | 340.32 |
+| portfolio_40_assets | 46 | 47 | solved | 75 | 156.75 | 349.15 | 80.91 |
+| HS21 | 2 | 3 | solved | 75 | 10.81 | 29.15 | 19.98 |
+| HS268 | 5 | 10 | solved | 250 | 87.30 | 206.53 | 86.43 |
+| HS35 | 3 | 4 | solved | 50 | 9.35 | 28.43 | 15.94 |
+| HS35MOD | 3 | 4 | solved | 50 | 9.40 | 26.60 | 15.65 |
+| HS51 | 5 | 8 | solved | 50 | 16.45 | 42.35 | 20.14 |
+| HS52 | 5 | 8 | solved | 50 | 15.67 | 42.12 | 23.36 |
+| QPTEST | 2 | 4 | solved | 75 | 5.88 | 32.13 | 17.69 |
+
+这次测量中，wasm-gc 在 6 个小型标准问题上快于 C 绑定，在 5 个随机问题和组合优化示例上用时更长。JS 在本次所有问题上均慢于 C 绑定。短任务易受调用开销和机器负载影响，建议用实际问题复测。
+
+## 限制与参考
+
+仅处理连续凸问题。当前直接分解法需要将 KKT 因子保存在内存，采用单线程执行。暂不提供整数规划、GPU、共轭梯度后端、按运行时间自适应调整 ρ 或代码生成。若 C 库启用融合乘加，末位舍入可能变化。
+
+核心参考 Stellato 等（2020）的 OSQP 论文、OSQP 1.x 和 QDLDL。项目使用 [Apache-2.0](LICENSE)，并保留 [NOTICE](NOTICE) 和[第三方许可](THIRD_PARTY_LICENSES)。详见[文献和实现来源](README.md#references)。

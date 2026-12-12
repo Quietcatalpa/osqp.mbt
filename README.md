@@ -1,5 +1,7 @@
 # osqp.mbt
 
+[中文说明：README_zh.md](README_zh.md)
+
 A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex quadratic programs.
 
 ## Quick start for reviewers / 评审快速上手
@@ -586,6 +588,10 @@ A solve that skips polishing can retain the previous polishing status.
 
 ### Error handling
 
+Setup and updates require finite stored entries of P and A, finite q and
+finite warm-start iterates x and y. Invalid values raise `InvalidData` before
+the operation changes solver state. The infinity convention for l and u is unchanged.
+
 Solver calls raise `OsqpError`. `InvalidData` and `InvalidSettings` carry a
 message naming the offending input. Match the error variant to extract the
 message, as shown in [Quick start](#quick-start). Printing the generic caught
@@ -659,8 +665,8 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*_gen_test.mbt` files. The test suite runs 452 tests in `moon test`. It includes 425 unit and golden tests across `*_test.mbt` files
-(295 generated reference tests and 130 handwritten unit and validation tests), 1 whitebox test
+`*_gen_test.mbt` files. The test suite runs 456 tests in `moon test`. It includes 429 unit and golden tests across `*_test.mbt` files
+(295 generated reference tests and 134 handwritten unit and validation tests), 1 whitebox test
 (`tools/qps_parse_bench/synthetic_wbtest.mbt`), and 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |
@@ -807,26 +813,25 @@ HS268 polishing notice is captured in memory during its solve.
 <!-- solver-performance-table:start -->
 | Problem | Variables | Constraints | Status | Iterations | wasm-gc (&micro;s) | JS (&micro;s) | C OSQP 1.1.3 (&micro;s) |
 |---|---:|---:|---|---:|---:|---:|---:|
-| random_qp_5x8 | 5 | 8 | solved | 100 | 14.47 | 36.82 | 25.04 |
-| random_qp_10x15 | 10 | 15 | primal infeasible | 75 | 23.36 | 54.93 | 33.79 |
-| random_qp_30x40 | 30 | 40 | solved | 75 | 93.42 | 207.18 | 111.51 |
-| random_qp_60x90 | 60 | 90 | solved | 200 | 683.53 | 2877.39 | 904.53 |
-| random_qp_tight_eps | 40 | 60 | solved | 150 | 264.07 | 1260.72 | 338.27 |
-| portfolio_40_assets | 46 | 47 | solved | 75 | 70.98 | 350.15 | 81.31 |
-| HS21 | 2 | 3 | solved | 75 | 5.47 | 29.92 | 16.46 |
-| HS268 | 5 | 10 | solved | 250 | 74.06 | 204.75 | 75.62 |
-| HS35 | 3 | 4 | solved | 50 | 9.07 | 27.20 | 13.68 |
-| HS35MOD | 3 | 4 | solved | 50 | 9.78 | 26.62 | 13.74 |
-| HS51 | 5 | 8 | solved | 50 | 15.47 | 41.05 | 17.98 |
-| HS52 | 5 | 8 | solved | 50 | 15.65 | 44.22 | 17.54 |
-| QPTEST | 2 | 4 | solved | 75 | 11.02 | 46.28 | 17.35 |
+| random_qp_5x8 | 5 | 8 | solved | 100 | 28.85 | 73.15 | 24.66 |
+| random_qp_10x15 | 10 | 15 | primal infeasible | 75 | 45.14 | 108.23 | 33.78 |
+| random_qp_30x40 | 30 | 40 | solved | 75 | 191.81 | 413.91 | 119.05 |
+| random_qp_60x90 | 60 | 90 | solved | 200 | 1478.77 | 2976.22 | 923.69 |
+| random_qp_tight_eps | 40 | 60 | solved | 150 | 566.99 | 1207.48 | 340.32 |
+| portfolio_40_assets | 46 | 47 | solved | 75 | 156.75 | 349.15 | 80.91 |
+| HS21 | 2 | 3 | solved | 75 | 10.81 | 29.15 | 19.98 |
+| HS268 | 5 | 10 | solved | 250 | 87.30 | 206.53 | 86.43 |
+| HS35 | 3 | 4 | solved | 50 | 9.35 | 28.43 | 15.94 |
+| HS35MOD | 3 | 4 | solved | 50 | 9.40 | 26.60 | 15.65 |
+| HS51 | 5 | 8 | solved | 50 | 16.45 | 42.35 | 20.14 |
+| HS52 | 5 | 8 | solved | 50 | 15.67 | 42.12 | 23.36 |
+| QPTEST | 2 | 4 | solved | 75 | 5.88 | 32.13 | 17.69 |
 <!-- solver-performance-table:end -->
 
-In the recorded laptop measurements, JS was slower than the C package on every
-case, and wasm-gc was faster on the cases shown, with HS268 switching order
-across repeated runs. With identical solver iteration counts, these timings
-reflect the cost of executing the same sparse operations in each runtime,
-including the C package's binding and built-in profiling overhead.
+The JS backend took longer than the C binding for every case in this run.
+The wasm-gc backend was faster on six small Maros–Mészáros problems and
+slower on the five random problems and the portfolio. Rankings can change
+between runs, especially for short solves, where binding overhead matters.
 
 From the repository root, put `moon`, `moonrun` and `node` on PATH and use
 MoonBit's cached dependencies. The Python runner invokes both MoonBit release

@@ -51,3 +51,17 @@ fn validate_bounds(
     }
   }
 }
+
+///|
+// Only constraint bounds have an infinity convention. Non-finite values
+// elsewhere can contaminate scaling, factorization or all subsequent solves.
+fn validate_finite(
+  name : String,
+  values : FixedArray[Double],
+) -> Unit raise OsqpError {
+  for i in 0..<values.length() {
+    if values[i].is_nan() || values[i].is_inf() {
+      raise InvalidData("\{name}[\{i}] must be finite")
+    }
+  }
+}

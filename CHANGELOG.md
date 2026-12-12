@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject non-finite costs, matrix values and initial iterates before setup or mutation. Infinite bounds remain supported.
+
 ### Changed
 
+- Added a Chinese guide with a tested reviewer workflow and benchmark details.
 - Documented installation and package imports for external MoonBit projects,
   including an offline local checkout. Verified the Quick start, indexed
   matrix updates with warm starting, and QPS parsing and solving from a

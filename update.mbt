@@ -11,7 +11,7 @@
 /// - `x`: optional primal starting point of length `n`.
 /// - `y`: optional dual starting point of length `m`.
 ///
-/// Both lengths are checked before enabling warm starting or mutating iterates.
+/// Both lengths and finiteness are checked before enabling warm starting or mutating iterates.
 /// If scaling is active, supplied iterates are scaled internally and `z = A x`
 /// is recomputed when `x` is given.
 ///
@@ -37,6 +37,12 @@ pub fn Solver::warm_start(
 ) -> Unit raise OsqpError {
   validate_optional_vector_length("x", x, self.n)
   validate_optional_vector_length("y", y, self.m)
+  if x is Some(xs) {
+    validate_finite("x", xs)
+  }
+  if y is Some(ys) {
+    validate_finite("y", ys)
+  }
   self.settings.warm_starting = true
   if x is Some(xs) {
     for i in 0..<self.n {
@@ -83,7 +89,7 @@ fn Solver::reset_info(self : Solver) -> Unit {
 ///   vectors keep their current values. Use `-@osqp.infty` / `@osqp.infty` (or
 ///   IEEE infinities) for missing bounds.
 ///
-/// Lengths and non-`NaN` bounds (with `l[i] <= u[i]` after clamping and
+/// Lengths, finite linear costs and non-`NaN` bounds (with `l[i] <= u[i]` after clamping and
 /// scaling) are validated before mutating solver data or status; `InvalidData`
 /// reports reversed bounds in the original (clamped) units. A change of
 /// constraint type triggers KKT refactorisation when `rho_is_vec` is enabled.
@@ -114,6 +120,9 @@ pub fn Solver::update_data_vec(
   validate_optional_vector_length("l", l, self.m)
   validate_optional_vector_length("u", u, self.m)
   validate_optional_vector_length("q", q, self.n)
+  if q is Some(qv) {
+    validate_finite("q", qv)
+  }
   let ok = if l is Some(_) || u is Some(_) {
     self.update_bounds(l, u)
   } else {
@@ -217,6 +226,9 @@ fn validate_matrix_update(
   values : FixedArray[Double]?,
   indices : FixedArray[Int32]?,
 ) -> Unit raise OsqpError {
+  if values is Some(v) {
+    validate_finite(name, v)
+  }
   match (values, indices) {
     (Some(v), Some(idx)) => {
       if v.length() != idx.length() {
@@ -257,7 +269,7 @@ fn validate_matrix_update(
 /// without changing the sparsity pattern.
 ///
 /// Parameters:
-/// - `px`, `ax`: new values for `P` and/or `A`.
+/// - `px`, `ax`: new finite values for `P` and/or `A`.
 /// - `px_idx`, `ax_idx`: optional zero-based indices into the CSC value arrays
 ///   of `P` and `A`. When supplied, the corresponding value array must have the
 ///   same length; when omitted with a value array, all stored entries of that
