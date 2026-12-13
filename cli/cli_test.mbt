@@ -220,3 +220,10 @@ test "no-scaling, rho, no-active-set polish, rounding carry and infeasible repor
   assert_true(inf_report.contains("status      primal infeasible"))
   assert_false(inf_report.contains("objective"))
 }
+
+///|
+test "infeasibility has no primal allocation to display" {
+  let report = run(["infeasible.qps", "--show-x"])
+  assert_true(report.contains("primal infeasible"))
+  assert_eq(report, run(["infeasible.qps"]))
+}

@@ -10,7 +10,10 @@ fn main {
   }
   let argv = all[start:].to_owned()
   let out = @cli.run(argv, path => @fs.read_file_to_string(path)) catch {
-    @cli.Usage(msg) => "error: " + msg
+    @cli.Usage(msg) => {
+      println("error: " + msg)
+      @env.exit(2)
+    }
   }
   println(out.trim_end(chars="\n").to_owned())
 }

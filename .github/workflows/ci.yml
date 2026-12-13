@@ -26,6 +26,20 @@ jobs:
       - name: moon fmt --check
         run: moon fmt --check
 
+      - name: Compare reviewer fixture in Bash
+        run: bash examples/quickstart/run.sh
+
+      - name: Compare reviewer fixture in PowerShell
+        shell: pwsh
+        run: ./examples/quickstart/run.ps1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Exercise CLI errors and browser calculations
+        run: python3 scripts/review.py
+
   test:
     runs-on: ubuntu-latest
     strategy:

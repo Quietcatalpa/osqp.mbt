@@ -65,15 +65,16 @@ fn render_report(
   out.write_string(
     "iterations  \{info.iter} (rho updated \{info.rho_updates} times, \{polish})\n",
   )
-  if info.status == Solved ||
+  let has_iterate = info.status == Solved ||
     info.status == SolvedInaccurate ||
-    info.status == MaxIterReached {
+    info.status == MaxIterReached
+  if has_iterate {
     out.write_string("objective   \{sci(info.obj_val + problem.c0)}\n")
   }
   out.write_string(
     "residuals   primal \{sci(info.prim_res)}, dual \{sci(info.dual_res)}\n",
   )
-  if show_x {
+  if show_x && has_iterate {
     for j in 0..<problem.var_names.length() {
       out.write_string("  \{problem.var_names[j]} = \{x[j]}\n")
     }

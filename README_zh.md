@@ -37,9 +37,21 @@ residuals   primal 6.28888e-16, dual 5.02430e-15
   REIT = 0.3913043478260869
 ```
 
+### 换一个输入，复核结果
+
+独立复算权重之和、收益和方差。把收益下限提高到 6.5% 后，最低方差应上升。提高到 9% 后，求解器应报告不可行，且不显示资产权重。
+
+安装 MoonBit、Python 3.9 以上及 Node.js 22 以上后，在仓库根目录运行以下命令。无需安装 pip 或 npm 包。
+
+```bash
+python scripts/review.py
+```
+
+出现三行 `PASS` 表示评审样例、命令行退出状态和浏览器计算入口均通过检查。程序会重新构建 [MoonBit 浏览器入口](examples/browser/browser.mbt)，再用[独立断言](scripts/review.mjs)验证结果。完整测试的运行方法见下文。无效请求打印 `error:` 并以状态码 2 退出，帮助及正常请求返回 0。求解完成后还要看求解状态，退出码为 0 也可能表示模型不可行。
+
 ## 作为依赖安装
 
-在自己的 MoonBit 项目根目录运行 `moon add Quietcatalpa/osqp`。本次验证使用的发布版本为 `0.1.0`，本文的评审脚本和未发布修复以仓库源码为准。离线使用时，在 `moon.mod` 的 `import` 中声明 `"Quietcatalpa/osqp@0.1.0"`，并在 `moon.work` 中列出当前项目、仓库和已缓存的 x 模块路径，详见[本地工作区配置](README.md#use-a-local-checkout)。
+在自己的 MoonBit 项目根目录运行 `moon add Quietcatalpa/osqp`。对应的已发布版本为 `0.1.0`，本文的评审脚本和未发布修复以仓库源码为准。离线使用时，在 `moon.mod` 的 `import` 中声明 `"Quietcatalpa/osqp@0.1.0"`，并在 `moon.work` 中列出当前项目、仓库和已缓存的 x 模块路径，详见[本地工作区配置](README.md#use-a-local-checkout)。
 
 将下列依赖合并到 `cmd/main/moon.pkg`。
 
@@ -112,7 +124,7 @@ P、A 的存储值、q 和热启动向量必须有限。验证失败时，`Inval
 
 ### 命令行与应用示例
 
-读取自由格式 MPS 的 QPS 文件，支持 `QUADOBJ` 和 `QMATRIX`。`--eps` 同时设置绝对和相对容差，`--polish` 启用精修，`--show-x` 输出解向量。
+读取自由格式 MPS 的 QPS 文件，支持 `QUADOBJ` 和 `QMATRIX`。`--eps` 同时设置绝对和相对容差，`--polish` 启用精修，`--show-x` 在求解成功或达到迭代上限时输出当前向量。达到上限时，该向量不保证满足约束。
 
 ```bash
 moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
@@ -129,7 +141,7 @@ HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方�
 
 求解器用 ADMM 迭代，结合 Ruiz 缩放、自适应 ρ、AMD 排序和 QDLDL 稀疏分解。求解过程中反复使用已有的分解结果。改变代价向量和改变矩阵数值所需的工作不同，后者可能触发重新分解。
 
-本轮每个后端均通过 456 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
+本轮每个后端均通过 459 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
 
 ```bash
 moon fmt --check

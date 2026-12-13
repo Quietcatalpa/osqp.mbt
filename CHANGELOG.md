@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Capture the PowerShell fixture through a temporary file to avoid named-pipe failures.
+- Exit with status 2 for CLI usage and input errors.
+- Suppress the primal vector when an infeasibility certificate replaces the iterate.
 - Reject non-finite costs, matrix values and initial iterates before setup or mutation. Infinite bounds remain supported.
 
 ### Changed
 
+- Exercise the real CLI and an in-memory JS export in CI, including changed inputs.
 - Added a Chinese guide with a tested reviewer workflow and benchmark details.
 - Documented installation and package imports for external MoonBit projects,
   including an offline local checkout. Verified the Quick start, indexed

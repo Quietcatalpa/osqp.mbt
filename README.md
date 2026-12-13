@@ -20,6 +20,22 @@ A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
    在 Bash 或 PowerShell 中运行对应脚本。输出 `OK: output matches expected_output.txt` 即验收通过。
    [Request, inputs, and expected output / 需求、输入与预期输出](examples/quickstart/REQUEST.md)
 
+### Check a changed input
+
+Check weights and variance independently, increase the return floor to 6.5%, then try an infeasible 9% floor. The infeasible report must omit weights.
+
+With MoonBit, Python 3.9+ and Node.js 22+ on PATH, run
+`python scripts/review.py` from the repository root. No pip or npm dependencies
+are needed. The [review script](scripts/review.py) checks formatting, warnings,
+the exact fixture output and process exit codes. It builds the [in-memory
+example](examples/browser/browser.mbt) for JS and runs [the additional
+checks](scripts/review.mjs) against that build. Three PASS lines indicate success.
+The regular MoonBit test suite is separate.
+
+The CLI prints `error:` and exits with code 2 on invalid requests. Help and
+successful requests exit with code 0.
+Solver status is separate. Read the status before using an iterate.
+
 ## Install
 
 From your MoonBit project root, add the module from Mooncakes.
@@ -584,7 +600,7 @@ A solve that skips polishing can retain the previous polishing status.
 |---|---|
 | `CscMatrix::new(m, n, p, i, x)`, `matrix.triu()`, `matrix.transpose()` | wrap raw CSC or derive sparse matrices |
 | `@qdldl.LdlFactorization::new(a)`, `@amd.order(n, ap, ai, dense~, aggressive~)` | sparse LDLᵀ factorisation and fill-reducing ordering |
-| `@cli.run(argv, read_file)` | return the CLI report, including the solution vector when `--show-x` is supplied |
+| `@cli.run(argv, read_file)` | return the CLI report, including the iterate for solved or iteration-limited problems when `--show-x` is supplied |
 
 ### Error handling
 
@@ -665,8 +681,8 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*_gen_test.mbt` files. The test suite runs 456 tests in `moon test`. It includes 429 unit and golden tests across `*_test.mbt` files
-(295 generated reference tests and 134 handwritten unit and validation tests), 1 whitebox test
+`*_gen_test.mbt` files. The test suite runs 459 tests in `moon test`. It includes 432 unit and golden tests across `*_test.mbt` files
+(295 generated reference tests and 137 handwritten unit and validation tests), 1 whitebox test
 (`tools/qps_parse_bench/synthetic_wbtest.mbt`), and 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |
