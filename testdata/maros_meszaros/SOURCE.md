@@ -6,9 +6,13 @@ Maros-Meszaros convex quadratic programming test set:
 > I. Maros, C. Meszaros (1999), "A repository of convex quadratic programming
 > problems", *Optimization Methods and Software* 11-12, 671-681.
 
-The files here are copied unmodified from the GTSAM repository
-(https://github.com/borglab/gtsam, `examples/Data/`, BSD license), which
-distributes them as test data. The optimal objective values below are those
+The seven `.QPS` files are unmodified copies from
+[GTSAM's example data](https://github.com/borglab/gtsam/tree/develop/examples/Data).
+They retain the [GTSAM BSD-3-Clause notice](LICENSE.BSD), copyright (c) 2010,
+Georgia Tech Research Corporation. Redistribute the full notice, conditions
+and disclaimer with the data. See the [upstream license](https://github.com/borglab/gtsam/blob/develop/LICENSE.BSD).
+
+The optimal objective values below are those
 published with the test set and are used by the tests as an independent check
 of the QPS reader and the solver.
 

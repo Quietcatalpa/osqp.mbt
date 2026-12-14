@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Include the complete GTSAM BSD-3-Clause notice with all seven QPS benchmarks and verify the packaged files in CI.
+
 - Capture the PowerShell fixture through a temporary file to avoid named-pipe failures.
 - Exit with status 2 for CLI usage and input errors.
 - Suppress the primal vector when an infeasibility certificate replaces the iterate.

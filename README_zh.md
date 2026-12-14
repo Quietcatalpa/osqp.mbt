@@ -8,7 +8,7 @@
 
 从 QPS 文件读取一个含债券、股票和房地产投资信托的三资产配置问题。检查求解状态、迭代次数、原始与对偶残差，以及权重之和。
 
-安装 [MoonBit](https://www.moonbitlang.com/download)（验证版本 0.1.20261207），下载[仓库源码](https://github.com/Quietcatalpa/osqp.mbt)，进入包含 `moon.mod` 的根目录。首次运行需要能下载依赖，或已有 `moonbitlang/x@0.5.10` 缓存。按所用终端选一条命令运行。
+安装 [MoonBit](https://www.moonbitlang.com/download)（用 `moon version --all` 检查，编译器至少为 `moonc v1.0.0-rc1`，本例使用 rc2），下载[仓库源码](https://github.com/Quietcatalpa/osqp.mbt)，进入包含 `moon.mod` 的根目录。首次运行需要能下载依赖，或已有 `moonbitlang/x@0.5.10` 缓存。按所用终端选一条命令运行。
 
 ```bash
 bash examples/quickstart/run.sh
@@ -146,6 +146,7 @@ HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方�
 ```bash
 moon fmt --check
 moon check --frozen --deny-warn
+moon build --frozen
 moon test --frozen --target wasm-gc
 moon test --frozen --target js
 moon test --frozen --target wasm
@@ -182,3 +183,5 @@ moon test --frozen --target wasm
 仅处理连续凸问题。当前直接分解法需要将 KKT 因子保存在内存，采用单线程执行。暂不提供整数规划、GPU、共轭梯度后端、按运行时间自适应调整 ρ 或代码生成。若 C 库启用融合乘加，末位舍入可能变化。
 
 核心参考 Stellato 等（2020）的 OSQP 论文、OSQP 1.x 和 QDLDL。项目使用 [Apache-2.0](LICENSE)，并保留 [NOTICE](NOTICE) 和[第三方许可](THIRD_PARTY_LICENSES)。详见[文献和实现来源](README.md#references)。
+
+七份 GTSAM 基准数据随附[完整 BSD-3-Clause 声明](testdata/maros_meszaros/LICENSE.BSD)，[数据来源与最优值](testdata/maros_meszaros/SOURCE.md)列明了适用文件。

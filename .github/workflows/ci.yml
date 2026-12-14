@@ -26,6 +26,14 @@ jobs:
       - name: moon fmt --check
         run: moon fmt --check
 
+      - name: Build library and examples
+        run: moon build --frozen
+
+      - name: Check licenses in the Mooncakes archive
+        run: |
+          moon package --frozen
+          python3 scripts/check_package.py _build/publish/Quietcatalpa-osqp-*.zip
+
       - name: Compare reviewer fixture in Bash
         run: bash examples/quickstart/run.sh
 

@@ -6,9 +6,9 @@ A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
 
 ## Quick start for reviewers / 评审快速上手
 
-1. Install MoonBit and run `moon version`. Verified with `moon 0.1.20261207`.
-   安装 MoonBit 后运行 `moon version`，本示例使用 `moon 0.1.20261207` 验证。
-   [MoonBit download / 安装页面](https://www.moonbitlang.com/download)
+1. Install [MoonBit](https://www.moonbitlang.com/download) and run `moon version --all`.
+   Tested with `moon 0.1.20261207` and `moonc v1.0.0-rc2`.
+   安装 MoonBit 后核对编译器版本，参赛要求为 `moonc v1.0.0-rc1` 或更高。
 2. Clone the repository and enter its root. / 克隆仓库并进入根目录。
 
    ```bash
@@ -906,7 +906,8 @@ the review of every component are the author's.
   ordering algorithm", *SIAM J. Matrix Anal. Appl.* 17; (2004) *ACM TOMS* 30 — BSD-3-Clause.
 * I. Maros, C. Meszaros (1999), "A repository of convex quadratic programming problems",
   *Optimization Methods and Software* 11–12; the QPS files in `testdata/maros_meszaros` come from
-  GTSAM's examples (BSD), see `SOURCE.md`.
+  GTSAM's examples. See [sources](testdata/maros_meszaros/SOURCE.md) and the
+  [BSD-3-Clause notice](testdata/maros_meszaros/LICENSE.BSD).
 * H. Markowitz (1952), "Portfolio selection", *Journal of Finance* 7 — the example.
 * The synthetic index-tracking returns are part of this Apache-2.0 project. NumPy 2.2.6
   (BSD-3-Clause) generates the seeded returns. [NumPy random generator](https://numpy.org/doc/2.2/reference/random/generator.html),
@@ -950,3 +951,5 @@ the review of every component are the author's.
 ## License
 
 Apache-2.0 (as a derivative of OSQP and QDLDL) — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The seven GTSAM benchmark files retain their own [BSD-3-Clause terms](testdata/maros_meszaros/LICENSE.BSD).
