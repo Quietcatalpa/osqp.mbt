@@ -17,6 +17,7 @@ pub(all) suberror CscError {
   BadRowIndex(String)
   LengthMismatch(String)
 }
+pub impl Show for CscError
 
 // Types and methods
 pub struct CscMatrix {

@@ -201,3 +201,19 @@ test "isolated nodes, multiple dense rows and larger grid compression" {
   let gperm = @amd.order(gn, gap, gai)
   assert_true(is_permutation(gperm, gn))
 }
+
+///|
+test "errors print their reason" {
+  let message = (f : () -> Unit raise) => {
+    try {
+      f()
+      "no error"
+    } catch {
+      e => "\{e}"
+    }
+  }
+  inspect(
+    message(() => ignore(@amd.order(1, [0, 1], [5]))),
+    content="column pointers or row indices out of range",
+  )
+}

@@ -371,3 +371,25 @@ test "section, row, column, RHS, bound and quadratic errors" {
   ]
   assert_parse_errors(inputs)
 }
+
+///|
+test "errors print their reason" {
+  let message = (f : () -> Unit raise) => {
+    try {
+      f()
+      "no error"
+    } catch {
+      e => "\{e}"
+    }
+  }
+  inspect(
+    message(() => {
+      ignore(@qps.parse("NAME T\nROWS\n N obj\nCOLUMNS\n x c9 1.0\nENDATA\n"))
+    }),
+    content="line 5: unknown name c9",
+  )
+  inspect(
+    message(() => ignore(@qps.parse("NAME T\nNONSENSE\nENDATA\n"))),
+    content="line 2: unknown section NONSENSE",
+  )
+}

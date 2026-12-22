@@ -22,6 +22,17 @@ pub(all) suberror QpsError {
 }
 
 ///|
+/// Formats the reason for display: `println("\{error}")`.
+pub impl Show for QpsError with fn output(self, logger) {
+  match self {
+    Syntax(line~, message~) | Unsupported(line~, message~) =>
+      logger.write_string("line \{line}: \{message}")
+    UnknownName(line~, name~) =>
+      logger.write_string("line \{line}: unknown name \{name}")
+  }
+}
+
+///|
 /// A QP read from a QPS file.
 pub struct QpsProblem {
   /// Problem name from the `NAME` header (empty if omitted).

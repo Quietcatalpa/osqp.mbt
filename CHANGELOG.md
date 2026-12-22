@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `OsqpError`, `CscError`, `QpsError`, `QdldlError` and `AmdError` implement `Show`: `"\{error}"` prints the reason, such as `l[0] = 1 > u[0] = 0`, instead of the bare variant name.
+
+### Changed
+
+- The CLI message for a non-convex problem is now the message of `OsqpError::NonConvexProblem`.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

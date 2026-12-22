@@ -28,6 +28,7 @@ pub(all) suberror QdldlError {
   ZeroPivot
   PatternChanged
 }
+pub impl Show for QdldlError
 
 // Types and methods
 pub struct LdlFactorization {

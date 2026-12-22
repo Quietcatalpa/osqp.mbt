@@ -20,6 +20,16 @@ pub(all) suberror CscError {
 }
 
 ///|
+/// Formats the reason for display: `println("\{error}")`.
+pub impl Show for CscError with fn output(self, logger) {
+  match self {
+    BadColumnPointers(message)
+    | BadRowIndex(message)
+    | LengthMismatch(message) => logger.write_string(message)
+  }
+}
+
+///|
 /// An `m x n` matrix in compressed sparse column (CSC) form.
 ///
 /// The entries of column `j` are `x[p[j]..<p[j+1]]` at row indices

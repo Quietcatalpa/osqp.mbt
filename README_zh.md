@@ -88,13 +88,7 @@ fn main {
       println(solver.info.status.message())
     }
   } catch {
-    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
-      println("error: \{message}")
-    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
-    @csc.BadColumnPointers(message)
-    | @csc.BadRowIndex(message)
-    | @csc.LengthMismatch(message) => println("error: \{message}")
-    err => println("error: \{err}")
+    error => println("error: \{error}")
   }
 }
 ```
@@ -120,7 +114,7 @@ x = 0.30137570387082474, 0.6983956863817343
 | 修改参数 | `update_data_vec` 修改 q、l、u。`update_data_mat` 修改 P 或 A 的已有存储值，局部更新索引从 0 开始，对应 CSC 值数组的位置 |
 | 跟踪迭代 | 初始化前设置 `settings.record_history = true`，从 `info.iteration_history` 查看最近一次求解过程 |
 
-P、A 的存储值、q 和热启动向量必须有限。验证失败时，`InvalidData` 标明出错位置，求解器不会因为这些无效值而改写状态。上下界允许无穷，不能为 NaN。设置错误由 `InvalidSettings` 报告。若矩阵更新后重新分解失败，须重新检查问题并初始化求解器。不可行或迭代到达上限时请查看状态，不能把最后一次迭代直接当作最优解。
+P、A 的存储值、q 和热启动向量必须有限。验证失败时，`InvalidData` 标明出错位置，求解器不会因为这些无效值而改写状态。上下界允许无穷，不能为 NaN。设置错误由 `InvalidSettings` 报告。本模块的错误都能直接打印原因，写 `"\{error}"` 即可，例如 `l[0] = 1 > u[0] = 0`。若矩阵更新后重新分解失败，须重新检查问题并初始化求解器。不可行或迭代到达上限时请查看状态，不能把最后一次迭代直接当作最优解。
 
 ### 命令行与应用示例
 
@@ -141,7 +135,7 @@ HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方�
 
 求解器用 ADMM 迭代，结合 Ruiz 缩放、自适应 ρ、AMD 排序和 QDLDL 稀疏分解。求解过程中反复使用已有的分解结果。改变代价向量和改变矩阵数值所需的工作不同，后者可能触发重新分解。
 
-本轮每个后端均通过 459 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
+本轮每个后端均通过 464 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
 
 ```bash
 moon fmt --check

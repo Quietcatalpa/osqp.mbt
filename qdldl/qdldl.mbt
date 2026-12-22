@@ -259,6 +259,20 @@ pub(all) suberror QdldlError {
 }
 
 ///|
+/// Formats the reason for display: `println("\{error}")`.
+pub impl Show for QdldlError with fn output(self, logger) {
+  let message = match self {
+    NotSquare(rows, cols) => "expected a square matrix, got \{rows} x \{cols}"
+    NotUpperTriangular =>
+      "expected an upper triangle with every diagonal entry stored"
+    TooManyNonzeros => "the factor has too many nonzeros for 32-bit indices"
+    ZeroPivot => "zero pivot: no LDL' factorisation exists for this ordering"
+    PatternChanged => "the matrix has a different sparsity pattern"
+  }
+  logger.write_string(message)
+}
+
+///|
 /// Factors and workspace for a symmetric matrix `A = (L + I) D (L + I)'`,
 /// supporting fast `refactor` on new values with the same sparsity pattern
 /// (as OSQP does when `rho` or matrix entries change).

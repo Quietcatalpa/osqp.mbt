@@ -105,13 +105,7 @@ fn main {
       println(solver.info.status.message())
     }
   } catch {
-    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
-      println("error: \{message}")
-    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
-    @csc.BadColumnPointers(message)
-    | @csc.BadRowIndex(message)
-    | @csc.LengthMismatch(message) => println("error: \{message}")
-    err => println("error: \{err}")
+    error => println("error: \{error}")
   }
 }
 ```
@@ -318,14 +312,7 @@ fn main {
       println("objective = \{solver.info.obj_val + problem.c0}")
     }
   } catch {
-    @qps.Syntax(line~, message~) | @qps.Unsupported(line~, message~) =>
-      println("QPS line \{line}: \{message}")
-    @qps.UnknownName(line~, name~) =>
-      println("QPS line \{line}: unknown name \{name}")
-    @osqp.InvalidData(message) | @osqp.InvalidSettings(message) =>
-      println("error: \{message}")
-    @osqp.NonConvexProblem => println("error: KKT factorisation failed")
-    err => println("error: \{err}")
+    error => println("error: \{error}")
   }
 }
 ```
@@ -609,10 +596,11 @@ finite warm-start iterates x and y. Invalid values raise `InvalidData` before
 the operation changes solver state. The infinity convention for l and u is unchanged.
 
 Solver calls raise `OsqpError`. `InvalidData` and `InvalidSettings` carry a
-message naming the offending input. Match the error variant to extract the
-message, as shown in [Quick start](#quick-start). Printing the generic caught
-error displays the variant name alone. The CLI prints the message for setup
-errors. Infeasibility and iteration limits are reported through `info.status`.
+message naming the offending input. Every error type of this module prints its
+reason, for example `l[0] = 1 > u[0] = 0` or `line 5: unknown name c9`, so
+`"\{error}"` is enough for a message, as in [Quick start](#quick-start). Match
+the variant to react to one cause. Infeasibility and iteration limits are not
+errors and are reported through `info.status`.
 
 | Call | Checks that raise `InvalidData` |
 |---|---|
@@ -681,8 +669,8 @@ The port keeps the operand order of every floating-point operation of the C code
 
 `tools/gen_golden.py` (pinned versions in `tools/requirements.txt`) runs the original C code through
 the official Python packages and writes the reference results to `testdata/golden/` and the
-`*_gen_test.mbt` files. The test suite runs 459 tests in `moon test`. It includes 432 unit and golden tests across `*_test.mbt` files
-(295 generated reference tests and 137 handwritten unit and validation tests), 1 whitebox test
+`*_gen_test.mbt` files. The test suite runs 464 tests in `moon test`. It includes 437 unit and golden tests across `*_test.mbt` files
+(295 generated reference tests and 142 handwritten unit and validation tests), 1 whitebox test
 (`tools/qps_parse_bench/synthetic_wbtest.mbt`), and 26 executable `mbt check` documentation tests.
 
 | Component | Reference | Result |

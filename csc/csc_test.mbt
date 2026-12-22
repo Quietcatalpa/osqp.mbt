@@ -434,3 +434,19 @@ test "symperm skips lower triangle and atxpy handles special alpha values" {
   a.atxpy(x, ym1, -1.0, 0.0)
   debug_inspect(ym1, content="<FixedArray: [1, 0]>")
 }
+
+///|
+test "errors print their reason" {
+  let message = (f : () -> Unit raise) => {
+    try {
+      f()
+      "no error"
+    } catch {
+      e => "\{e}"
+    }
+  }
+  inspect(
+    message(() => ignore(@csc.CscMatrix::new(1, 1, [0, 1], [3], [1.0]))),
+    content="row index 3 in column 0 is outside 0..<1",
+  )
+}

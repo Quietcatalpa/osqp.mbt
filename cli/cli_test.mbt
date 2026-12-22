@@ -98,7 +98,7 @@ test "errors are explained" {
   inspect(
     run(["nonconvex.qps"]),
     content=(
-      #|error: the problem is not convex (P is not positive semidefinite)
+      #|error: KKT factorisation failed: the problem seems to be non-convex
     ),
   )
   inspect(

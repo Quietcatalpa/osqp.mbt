@@ -582,3 +582,34 @@ test "infeasible unscaled/scaled_termination, inaccurate statuses and divergent 
   assert_true(div_nc.info.obj_val.is_nan())
   assert_true(div_nc.solution.x[0].is_nan())
 }
+
+///|
+test "errors print their reason" {
+  let message = (f : () -> Unit raise) => {
+    try {
+      f()
+      "no error"
+    } catch {
+      e => "\{e}"
+    }
+  }
+  let p = @csc.CscMatrix::from_dense([[1.0]])
+  let a = @csc.CscMatrix::from_dense([[1.0]])
+  let settings = @osqp.Settings::new()
+  settings.alpha = 2.0
+  inspect(
+    message(() => ignore(@osqp.Solver::setup(p, [1.0], a, [1.0], [0.0]))),
+    content="l[0] = 1 > u[0] = 0",
+  )
+  inspect(
+    message(() => {
+      ignore(@osqp.Solver::setup(p, [1.0], a, [0.0], [1.0], settings~))
+    }),
+    content="alpha must be in (0, 2)",
+  )
+  let concave = @csc.CscMatrix::from_dense([[-1.0]])
+  inspect(
+    message(() => ignore(@osqp.Solver::setup(concave, [1.0], a, [0.0], [1.0]))),
+    content="KKT factorisation failed: the problem seems to be non-convex",
+  )
+}

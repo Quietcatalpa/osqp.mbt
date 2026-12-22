@@ -16,6 +16,7 @@ pub(all) suberror QpsError {
   UnknownName(line~ : Int32, name~ : String)
   Unsupported(line~ : Int32, message~ : String)
 }
+pub impl Show for QpsError
 
 // Types and methods
 pub struct QpsProblem {

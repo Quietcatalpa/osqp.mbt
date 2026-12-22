@@ -156,3 +156,25 @@ test "refactor detects all pattern changes and zero pivots" {
   ])
   assert_refactor_error(f, b_zero, ZeroPivot)
 }
+
+///|
+test "errors print their reason" {
+  let message = (f : () -> Unit raise) => {
+    try {
+      f()
+      "no error"
+    } catch {
+      e => "\{e}"
+    }
+  }
+  let singular = @csc.CscMatrix::new(1, 1, [0, 1], [0], [0.0])
+  inspect(
+    message(() => ignore(@qdldl.LdlFactorization::new(singular))),
+    content="zero pivot: no LDL' factorisation exists for this ordering",
+  )
+  let wide = @csc.CscMatrix::from_dense([[1.0, 2.0]])
+  inspect(
+    message(() => ignore(@qdldl.LdlFactorization::new(wide))),
+    content="expected a square matrix, got 1 x 2",
+  )
+}

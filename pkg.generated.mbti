@@ -16,6 +16,7 @@ pub(all) suberror OsqpError {
   InvalidSettings(String)
   NonConvexProblem
 }
+pub impl Show for OsqpError
 
 // Types and methods
 #derive(Eq, @debug.Debug)

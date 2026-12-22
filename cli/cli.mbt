@@ -65,10 +65,7 @@ fn solve_problem(
     _ => raise Usage("inconsistent problem data")
   }
   let solver = @osqp.Solver::setup(p, q, a, l, u, settings~) catch {
-    @osqp.NonConvexProblem =>
-      raise Usage("the problem is not convex (P is not positive semidefinite)")
-    @osqp.InvalidData(msg) => raise Usage(msg)
-    @osqp.InvalidSettings(msg) => raise Usage(msg)
+    e => raise Usage("\{e}")
   }
   solver.solve() catch {
     _ => raise Usage("the KKT system could not be refactorised")

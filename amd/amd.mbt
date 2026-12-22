@@ -34,6 +34,14 @@ pub(all) suberror AmdError {
 }
 
 ///|
+/// Formats the reason for display: `println("\{error}")`.
+pub impl Show for AmdError with fn output(self, logger) {
+  match self {
+    InvalidMatrix(message) => logger.write_string(message)
+  }
+}
+
+///|
 /// Checks a CSC sparsity pattern (`AMD_valid`).
 ///
 /// Parameters:

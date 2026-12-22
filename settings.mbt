@@ -233,6 +233,19 @@ pub(all) suberror OsqpError {
 }
 
 ///|
+/// Formats the reason for display: `println("\{error}")`.
+pub impl Show for OsqpError with fn output(self, logger) {
+  match self {
+    InvalidData(message) | InvalidSettings(message) =>
+      logger.write_string(message)
+    NonConvexProblem =>
+      logger.write_string(
+        "KKT factorisation failed: the problem seems to be non-convex",
+      )
+  }
+}
+
+///|
 fn validate_settings(s : Settings) -> Unit raise OsqpError {
   if s.scaling < 0 {
     raise InvalidSettings("scaling must be >= 0")
