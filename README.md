@@ -62,7 +62,7 @@ pkgtype(kind: "executable")
 ### Use a local checkout
 
 With MoonBit 0.1.20261207, list the checkout in your project's `moon.work`.
-In `moon.mod`, declare `"Quietcatalpa/osqp@0.1.1"` in the `import` block.
+In `moon.mod`, declare `"Quietcatalpa/osqp@0.1.2"` in the `import` block.
 From your project root, run `moon work init` if you do not have a
 `moon.work`, then add both modules. The `.` member selects your project.
 

@@ -51,7 +51,7 @@ python scripts/review.py
 
 ## 作为依赖安装
 
-在自己的 MoonBit 项目根目录运行 `moon add Quietcatalpa/osqp`。下列本地工作区示例使用源码版本 `0.1.1`。离线使用时，在 `moon.mod` 的 `import` 中声明 `"Quietcatalpa/osqp@0.1.1"`，并在 `moon.work` 中列出当前项目、仓库和已缓存的 x 模块路径，详见[本地工作区配置](README.md#use-a-local-checkout)。
+在自己的 MoonBit 项目根目录运行 `moon add Quietcatalpa/osqp`。对应的已发布版本为 `0.1.2`，评审脚本请在仓库源码中运行。离线使用时，在 `moon.mod` 的 `import` 中声明 `"Quietcatalpa/osqp@0.1.2"`，并在 `moon.work` 中列出当前项目、仓库和已缓存的 x 模块路径，详见[本地工作区配置](README.md#use-a-local-checkout)。
 
 将下列依赖合并到 `cmd/main/moon.pkg`。
 
