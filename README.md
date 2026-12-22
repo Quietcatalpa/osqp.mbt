@@ -138,6 +138,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 - [How it works](#how-it-works)
 - [How it is verified](#how-it-is-verified)
   - [Random differential tests](#random-differential-tests)
+  - [Fresh problems against the C solver](#fresh-problems-against-the-c-solver)
   - [Tested backends](#tested-backends)
   - [Maros–Mészáros results](#marosmészáros-results)
   - [What the comparison found in OSQP itself](#what-the-comparison-found-in-osqp-itself)
@@ -158,7 +159,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 | Ordering | `Quietcatalpa/osqp/amd` | SuiteSparse approximate minimum degree ordering (`valid`, `order`) for symmetric patterns |
 | QPS & CLI | `Quietcatalpa/osqp/qps`, `cli`, `cmd/main` | Free-MPS + `QUADOBJ`/`QMATRIX` reader, `to_osqp()`, CLI solver for `.QPS` files |
 | Examples | `examples/{frontier,tracking,lasso,svm,mpc}` | Portfolio efficient frontier, index tracking, Lasso path, soft-margin SVM, 1D cart MPC |
-| Verification | `tools/gen_golden.py`, `tools/bench_solver.py`, `tools/qps_parse_bench` | Bit-for-bit golden checks against OSQP 1.1.3 & QDLDL 0.1.9.post1, independent SciPy/Python checks, solver & parser benchmarks |
+| Verification | `tools/gen_golden.py`, `tools/fuzz_osqp.py`, `tools/bench_solver.py`, `tools/qps_parse_bench` | Bit-for-bit golden checks against OSQP 1.1.3 & QDLDL 0.1.9.post1, the same comparison on fresh random problems, independent SciPy/Python checks, solver & parser benchmarks |
 
 ## Why
 
@@ -175,10 +176,19 @@ comparisons against the original C solver, including iterations, objective, x an
 
 Quadratic programs sit underneath portfolio optimisation (mean-variance, minimum variance, index
 tracking with turnover limits), model predictive control, support vector machines, Lasso and many
-other problems. Among the 4 375 packages on mooncakes.io (checked 2026-12-10) there is an LP/MIP
-solver (`Freon793/moonopt`) and a small dense box-constrained QP inside a control library
-(`moonbitstack/moonmcl`, upper and lower bounds on x only, fixed 600 iterations), but no general
-sparse QP solver with linear constraints, infeasibility detection and a standard benchmark.
+other problems.
+
+This package is a statement-by-statement port of the reference solver and is tested as one: the
+same input gives the same bits as OSQP 1.1.3, down to the iteration count, and
+[a script](#fresh-problems-against-the-c-solver) repeats that comparison on fresh random problems.
+Results can therefore be cross-checked against OSQP in Python, R or C, and its documentation and
+tuning advice apply directly.
+
+Other packages on mooncakes.io (checked 2026-12-22) make different choices.
+`niceworkkiimm-ai/moon_osqp` and `NingMeiWang/moonqp` are independent implementations of the same
+ADMM method with features beyond OSQP, such as nonlinear SQP, a modelling layer or ready-made MPC
+and portfolio models. `moonbitstack/moonopt` collects many kinds of optimisers, and
+`Freon793/moonopt` solves linear and mixed-integer programs.
 
 > Status: all features below are implemented and tested (MoonBit Hackathon 2026, December round).
 
@@ -679,6 +689,7 @@ the official Python packages and writes the reference results to `testdata/golde
 | AMD ordering | SuiteSparse AMD inside `qdldl`, 21 orderings (random, grids, KKT, a dense row; upper-triangle and full patterns, up to 300 × 300) | **identical permutations** |
 | Solver | OSQP 1.1.3, 28 problems: random QPs up to 60 × 90, an LP, a portfolio, primal and dual infeasible problems, 9 settings variants, warm-start / update sequences, polishing | status, iterations, ρ updates, objective, dual objective, gap, residuals, x, y, certificates **bit for bit** |
 | Random differential tests | OSQP 1.1.3, 216 seeded problems and 396 solves | status, iterations, polishing status, ρ updates, objectives, gap, residuals, ρ estimate, primal-dual integral, relative KKT error, x, y and both certificates **bit for bit** |
+| [Fresh random problems](#fresh-problems-against-the-c-solver) | OSQP 1.1.3 running next to the port, any seed, up to 220 variables, with updates of all data | status, iterations, ρ updates, all numbers in `info`, x, y and both certificates **bit for bit** |
 | Indexed matrix updates | OSQP 1.1.3 Python `solver.update`, 7 cases with scaling on and off, covering P-only, A-only, combined, repeated and mixed indexed/full updates | all solver comparisons **bit for bit** across 10 solves after updates |
 | Input validation | OSQP 1.1.3 Python setup exceptions and builtin update return codes | expected error variants and messages, with checks for unchanged solver state after rejected inputs |
 | Iteration history | OSQP 1.1.3 Python, 2 problems with 5 independent `max_iter=k` solves each, using fixed and adaptive ρ | primal residual, dual residual, duality gap and current ρ **bit for bit** at all 10 checkpoints |
@@ -727,20 +738,41 @@ warm-starting `y` alone, and changing ρ. The tests use the same unavailable-val
 normalization as the other OSQP goldens.
 [Generator and fixture provenance](testdata/golden/SOURCE.md#random-differential-tests).
 
+### Fresh problems against the C solver
+
+Stored fixtures cannot show that a port was not fitted to them. `tools/fuzz_osqp.py` draws new
+problems from any seed, solves them with this port and with the original C code, and compares the
+raw 64-bit patterns of all results:
+
+```bash
+python -m pip install -r tools/requirements.txt
+python tools/fuzz_osqp.py --seed 1 --target js
+```
+
+```text
+seed 1, js: 450 of 450 solves bit-identical to OSQP 1.1.3
+  231 solved, 73 primal infeasible, 72 dual infeasible, 63 maximum iterations reached, 6 primal infeasible inaccurate, 3 solved inaccurate, 2 dual infeasible inaccurate
+```
+
+Each problem is solved after setup, again after a change of q, l and u, and again after a change of
+P and A. The problems have up to 220 variables and 300 rows and include linear programs, infeasible
+and unbounded problems, data scaled over eight orders of magnitude, duplicate rows, empty rows and
+columns, and random solver settings. Seeds 1 to 9 with `--problems 400` (10,800 solves, three of
+the seeds on wasm-gc) gave no difference in status, counts, objectives, residuals, solutions or
+certificates. CI repeats the command above on Linux.
+
 ### Tested backends
 
-The full test suite passes on WebAssembly GC (`wasm-gc`), JavaScript (`js`),
-and WebAssembly without GC (`wasm`) with MoonBit 0.1.20261207. CI runs the
-suite on each target. With the MoonBit dependencies cached, run:
+The full test suite passes on all four MoonBit backends with MoonBit 0.1.20261207:
+WebAssembly GC (`wasm-gc`), JavaScript (`js`), WebAssembly without GC (`wasm`)
+and `native`. CI runs it on each of them. With the MoonBit dependencies cached, run:
 
 ```bash
 moon test --frozen --target wasm-gc
 moon test --frozen --target js
 moon test --frozen --target wasm
+moon test --frozen --target native   # needs a C compiler
 ```
-
-CI also runs an experimental `native` test job on Ubuntu. Failures in that
-job are allowed.
 
 ### Coverage
 

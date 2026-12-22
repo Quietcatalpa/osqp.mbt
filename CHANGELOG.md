@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `OsqpError`, `CscError`, `QpsError`, `QdldlError` and `AmdError` implement `Show`: `"\{error}"` prints the reason, such as `l[0] = 1 > u[0] = 0`, instead of the bare variant name.
+- `tools/fuzz_osqp.py` solves fresh random problems, updates included, with this port and with the original C solver and compares all results bit for bit, for any seed. CI runs it on Linux.
+- CI requires the test suite to pass on the `native` backend as well.
 
 ### Changed
 

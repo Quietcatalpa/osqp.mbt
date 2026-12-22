@@ -135,7 +135,7 @@ HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方�
 
 求解器用 ADMM 迭代，结合 Ruiz 缩放、自适应 ρ、AMD 排序和 QDLDL 稀疏分解。求解过程中反复使用已有的分解结果。改变代价向量和改变矩阵数值所需的工作不同，后者可能触发重新分解。
 
-本轮每个后端均通过 464 项测试。CI 还配置了实验性的 native 任务，其失败不会阻塞其他后端。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
+完整测试共 464 项，CI 在 wasm-gc、js、wasm、native 四个后端上各跑一遍。常规测试直接使用仓库内的参照数据，无须安装 Python。在源码根目录运行以下检查。
 
 ```bash
 moon fmt --check
@@ -147,6 +147,13 @@ moon test --frozen --target wasm
 ```
 
 216 个固定种子的随机问题共进行 396 次求解。对照 OSQP 1.1.3，逐位检查迭代次数、状态、残差、目标值、解向量及证书等结果。比较前统一处理参照实现的缺失值哨兵。另用 7 个 Maros–Mészáros 问题核对公开的最优值，详见[结果表](README.md#marosmészáros-results)与[数据来源](testdata/golden/SOURCE.md)。
+
+固定的测试数据不能说明移植没有照着数据调整。下面的脚本可用任意种子现场生成新问题，分别交给本移植和 C 原版求解，再比较全部结果的 64 位表示。每个问题求解三次，依次在初始化后、修改 q、l、u 后以及修改 P、A 后。问题最多 220 个变量，包括线性规划、不可行、无界、量级相差八个数量级和带重复行、空行空列的情形，求解器设置也随机抽取。种子 1 到 9 各取 400 个问题，共 10800 次求解，结果全部一致。CI 每次提交都会在 Linux 上重复下面的命令。
+
+```bash
+python -m pip install -r tools/requirements.txt
+python tools/fuzz_osqp.py --seed 1 --target js
+```
 
 ## 性能
 
@@ -175,6 +182,8 @@ moon test --frozen --target wasm
 ## 限制与参考
 
 仅处理连续凸问题。当前直接分解法需要将 KKT 因子保存在内存，采用单线程执行。暂不提供整数规划、GPU、共轭梯度后端、按运行时间自适应调整 ρ 或代码生成。若 C 库启用融合乘加，末位舍入可能变化。
+
+mooncakes 上另有几个优化包，取向不同。`niceworkkiimm-ai/moon_osqp` 和 `NingMeiWang/moonqp` 独立实现了同一种 ADMM 方法，并增加了非线性 SQP、建模层或现成的应用模型。`moonbitstack/moonopt` 汇集多类优化算法，`Freon793/moonopt` 求解线性和整数规划。本项目逐句移植 OSQP 原版，同样的输入得到与 OSQP 1.1.3 逐位相同的结果，连迭代次数也一致，因此可以直接与 Python、R 或 C 的结果互相核对，OSQP 的文档和调参经验同样适用。
 
 核心参考 Stellato 等（2020）的 OSQP 论文、OSQP 1.x 和 QDLDL。项目使用 [Apache-2.0](LICENSE)，并保留 [NOTICE](NOTICE) 和[第三方许可](THIRD_PARTY_LICENSES)。详见[文献和实现来源](README.md#references)。
 

@@ -1,0 +1,9 @@
+import {
+  "Quietcatalpa/osqp",
+  "Quietcatalpa/osqp/csc",
+  "moonbitlang/x/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
