@@ -8,20 +8,22 @@
 
 从 QPS 文件读取一个含债券、股票和房地产投资信托的三资产配置问题。检查求解状态、迭代次数、原始与对偶残差，以及权重之和。
 
-安装 [MoonBit](https://www.moonbitlang.com/download)（用 `moon version --all` 检查，编译器至少为 `moonc v1.0.0-rc1`，本例使用 rc2），下载[仓库源码](https://github.com/Quietcatalpa/osqp.mbt)，进入包含 `moon.mod` 的根目录。首次运行需要能下载依赖，或已有 `moonbitlang/x@0.5.10` 缓存。按所用终端选一条命令运行。
+安装 [MoonBit](https://www.moonbitlang.com/download)（用 `moon version --all` 检查，编译器至少为 `moonc v1.0.0-rc1`，rc2 和 rc3 均已测试），下载[仓库源码](https://github.com/Quietcatalpa/osqp.mbt)，进入包含 `moon.mod` 的根目录。按所用终端选一组命令运行，首次运行需要联网。`moon update` 获取包索引，装好 MoonBit 后运行一次即可。
 
 ```bash
+moon update
 bash examples/quickstart/run.sh
 ```
 
 ```powershell
+moon update
 .\examples\quickstart\run.ps1
 ```
 
 脚本把 [request.txt](examples/quickstart/request.txt) 中的参数传给命令行程序，统一换行符后，逐字比较[预期输出](examples/quickstart/expected_output.txt)。成功时显示 `OK: output matches expected_output.txt`。要查看原始结果，直接运行下方命令。
 
 ```bash
-moon run --frozen cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-x
+moon run cmd/main -- examples/quickstart/problem.qps --polish --eps 1e-6 --show-x
 ```
 
 运行 75 次迭代后状态为 `solved`，三项权重之和约为 1。目标值对应输入文件定义的优化目标。
@@ -66,7 +68,7 @@ pkgtype(kind: "executable")
 
 ### 最小示例
 
-将下面的程序保存到 `cmd/main/main.mbt`，在自己的项目根目录运行 `moon run --frozen cmd/main`。
+将下面的程序保存到 `cmd/main/main.mbt`，在自己的项目根目录运行 `moon run cmd/main`。
 
 ```moonbit
 ///|
@@ -121,12 +123,12 @@ P、A 的存储值、q 和热启动向量必须有限。验证失败时，`Inval
 读取自由格式 MPS 的 QPS 文件，支持 `QUADOBJ` 和 `QMATRIX`。`--eps` 同时设置绝对和相对容差，`--polish` 启用精修，`--show-x` 在求解成功或达到迭代上限时输出当前向量。达到上限时，该向量不保证满足约束。
 
 ```bash
-moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
-moon run --frozen examples/frontier
-moon run --frozen examples/tracking
-moon run --frozen examples/lasso
-moon run --frozen examples/svm
-moon run --frozen examples/mpc
+moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run examples/frontier
+moon run examples/tracking
+moon run examples/lasso
+moon run examples/svm
+moon run examples/mpc
 ```
 
 HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方差有效前沿、带换手约束的指数跟踪、Lasso 回归、线性软间隔支持向量机和一维小车模型预测控制。详见[接口声明](pkg.generated.mbti)和[更新及热启动代码](README.md#updating-data-and-warm-starting)。
@@ -139,11 +141,11 @@ HS52 的目标值应接近 5.32664756。后五条命令依次演示均值–方�
 
 ```bash
 moon fmt --check
-moon check --frozen --deny-warn
-moon build --frozen
-moon test --frozen --target wasm-gc
-moon test --frozen --target js
-moon test --frozen --target wasm
+moon check --deny-warn
+moon build
+moon test --target wasm-gc
+moon test --target js
+moon test --target wasm
 ```
 
 216 个固定种子的随机问题共进行 396 次求解。对照 OSQP 1.1.3，逐位检查迭代次数、状态、残差、目标值、解向量及证书等结果。比较前统一处理参照实现的缺失值哨兵。另用 7 个 Maros–Mészáros 问题核对公开的最优值，详见[结果表](README.md#marosmészáros-results)与[数据来源](testdata/golden/SOURCE.md)。

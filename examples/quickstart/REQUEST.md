@@ -31,10 +31,11 @@ subject to  w₁ + w₂ + w₃ = 1
 
 ## Run / 运行
 
-复现示例只需安装 MoonBit。本示例使用 `moon 0.1.20261207` 验证，可运行 `moon version` 查看版本。[MoonBit 安装页面](https://www.moonbitlang.com/download)
+复现示例只需安装 MoonBit。本示例使用 `moon 0.1.20261207` 验证，可运行 `moon version` 查看版本。新装的 MoonBit 先运行一次 `moon update` 获取包索引。[MoonBit 安装页面](https://www.moonbitlang.com/download)
 
 Install MoonBit to run the example. It was verified with `moon 0.1.20261207`.
-Check your version with `moon version`. [MoonBit installation](https://www.moonbitlang.com/download)
+Check your version with `moon version`. On a new installation, run `moon update`
+once to fetch the package index. [MoonBit installation](https://www.moonbitlang.com/download)
 
 从仓库根目录运行对应脚本。 / Run the script for your shell from the repository root.
 

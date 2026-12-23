@@ -7,13 +7,14 @@ A pure MoonBit port of **OSQP**, the operator-splitting solver for sparse convex
 ## Quick start for reviewers / 评审快速上手
 
 1. Install [MoonBit](https://www.moonbitlang.com/download) and run `moon version --all`.
-   Tested with `moon 0.1.20261207` and `moonc v1.0.0-rc2`.
+   Tested with `moonc v1.0.0-rc2` and `v1.0.0-rc3`.
    安装 MoonBit 后核对编译器版本，参赛要求为 `moonc v1.0.0-rc1` 或更高。
-2. Clone the repository and enter its root. / 克隆仓库并进入根目录。
+2. Clone the repository, enter its root and fetch the package index. / 克隆仓库，进入根目录，获取包索引。
 
    ```bash
    git clone https://github.com/Quietcatalpa/osqp.mbt.git
    cd osqp.mbt
+   moon update
    ```
 
 3. Run `bash examples/quickstart/run.sh` or `.\examples\quickstart\run.ps1` in PowerShell.
@@ -110,7 +111,7 @@ fn main {
 }
 ```
 
-Run `moon run --frozen cmd/main` from your project root.
+Run `moon run cmd/main` from your project root.
 
 ```text
 solved after 25 iterations, objective 1.8796620463400857
@@ -209,7 +210,7 @@ Copy `solution.x` if you need it after the next solve.
 
 Keep the imports, setup and `catch` block from Quick start. Replace the
 code from `solver.solve()` through the end of its enclosing `try` body
-with the following, then run `moon run --frozen cmd/main` again.
+with the following, then run `moon run cmd/main` again.
 
 ```moonbit
 solver.solve()
@@ -291,7 +292,7 @@ To solve QPS input in your application, keep the `@osqp` import in
 `to_osqp()` for the five solver inputs, including the variable-bound rows,
 and add `problem.c0` when reporting the original objective.
 
-Save this program to `cmd/main/main.mbt` and run `moon run --frozen cmd/main`.
+Save this program to `cmd/main/main.mbt` and run `moon run cmd/main`.
 The QPS data below represents `minimize x² + x + 3` with `x ≥ 2`.
 
 ```moonbit
@@ -338,7 +339,7 @@ objective = 9
 Solve any free-MPS QPS file directly from the command line:
 
 ```bash
-moon run --frozen cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
+moon run cmd/main -- testdata/maros_meszaros/HS52.QPS --polish --eps 1e-6
 ```
 
 ```
@@ -768,10 +769,10 @@ WebAssembly GC (`wasm-gc`), JavaScript (`js`), WebAssembly without GC (`wasm`)
 and `native`. CI runs it on each of them. With the MoonBit dependencies cached, run:
 
 ```bash
-moon test --frozen --target wasm-gc
-moon test --frozen --target js
-moon test --frozen --target wasm
-moon test --frozen --target native   # needs a C compiler
+moon test --target wasm-gc
+moon test --target js
+moon test --target wasm
+moon test --target native   # needs a C compiler
 ```
 
 ### Coverage
@@ -887,8 +888,8 @@ nonzeros. The median uses 11 batches after four warmup batches. Text generation,
 file I/O, compilation, `to_osqp()` and solving are outside the timed interval.
 
 ```bash
-moon run --frozen --release --target wasm-gc tools/qps_parse_bench
-moon run --frozen --release --target js tools/qps_parse_bench
+moon run --release --target wasm-gc tools/qps_parse_bench
+moon run --release --target js tools/qps_parse_bench
 ```
 
 ## Not in scope

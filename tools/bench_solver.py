@@ -111,7 +111,7 @@ def measure_c(case):
 
 def run_moon(target, path, names):
     run = subprocess.run(
-        ["moon", "run", "--frozen", "--release", "--target", target,
+        ["moon", "run", "--release", "--target", target,
          "tools/maros_meszaros", "--", str(path)],
         cwd=ROOT, check=False, stdout=subprocess.PIPE, encoding="utf-8",
     )

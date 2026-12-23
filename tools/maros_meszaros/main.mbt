@@ -8,9 +8,7 @@ fn main {
     1
   }
   if args.length() != start + 1 {
-    println(
-      "usage: moon run --frozen --release tools/maros_meszaros -- INPUTS.json",
-    )
+    println("usage: moon run --release tools/maros_meszaros -- INPUTS.json")
     @env.exit(2)
   }
   let path = args[start]
