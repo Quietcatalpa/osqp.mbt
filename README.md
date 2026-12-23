@@ -766,7 +766,10 @@ certificates. CI repeats the command above on Linux.
 
 The full test suite passes on all four MoonBit backends with MoonBit 0.1.20261207:
 WebAssembly GC (`wasm-gc`), JavaScript (`js`), WebAssembly without GC (`wasm`)
-and `native`. CI runs it on each of them. With the MoonBit dependencies cached, run:
+and `native`. CI runs it on each of them on Ubuntu. The quick start and the tests also
+run on Windows and on ARM Linux, where the bit-for-bit comparisons hold in native code as well.
+
+Run the suite with:
 
 ```bash
 moon test --target wasm-gc

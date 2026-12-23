@@ -90,3 +90,46 @@ jobs:
 
       - name: Compare results bit for bit
         run: python tools/fuzz_osqp.py --seed 1 --target js
+
+  platforms:
+    name: quick start and tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: moon update
+        run: moon update
+
+      - name: Quick start in Bash
+        if: runner.os == 'Linux'
+        run: bash examples/quickstart/run.sh
+
+      - name: Quick start in Windows PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./examples/quickstart/run.ps1
+
+      - name: Exercise CLI errors and browser calculations
+        run: python scripts/review.py
+
+      - name: moon test
+        run: moon test
+
+      - name: moon test (native on ARM)
+        if: runner.os == 'Linux'
+        run: moon test --target native

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- CI also runs the quick start, the reviewer script and the tests on Windows and on ARM Linux, native backend included.
+
 ### Documentation
 
 - Every documented command now works as the first one on a fresh clone: the quick start includes `moon update`, and commands no longer pass `--frozen`, which fails until the dependencies have been installed.
