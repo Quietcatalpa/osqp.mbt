@@ -149,6 +149,7 @@ The iteration count, objective and solution match OSQP 1.1.3.
 - [Development notes](#development-notes)
 - [References](#references)
 - [License](#license)
+  - [Third-party code and data](#third-party-code-and-data)
 
 ## Feature overview
 
@@ -976,4 +977,13 @@ the review of every component are the author's.
 
 Apache-2.0 (as a derivative of OSQP and QDLDL) — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-The seven GTSAM benchmark files retain their own [BSD-3-Clause terms](testdata/maros_meszaros/LICENSE.BSD).
+### Third-party code and data
+
+| Project | License | Used for | Notice in this repository |
+|---|---|---|---|
+| [OSQP v1.0.0](https://github.com/osqp/osqp/tree/v1.0.0), [OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/) | [Apache-2.0](https://github.com/osqp/osqp/blob/v1.0.0/LICENSE) | Ported: the solver, scaling, KKT system, polishing, updates and input validation. The C solver also produces the golden results | [NOTICE](NOTICE), [LICENSE](LICENSE) |
+| [QDLDL v0.1.8](https://github.com/osqp/qdldl/tree/v0.1.8) | [Apache-2.0](https://github.com/osqp/qdldl/blob/v0.1.8/LICENSE) | Ported: `qdldl/` | [NOTICE](NOTICE), [LICENSE](LICENSE) |
+| [AMD (SuiteSparse)](https://github.com/DrTimothyAldenDavis/SuiteSparse) | BSD-3-Clause | Ported: `amd/` | [Full text](THIRD_PARTY_LICENSES/AMD-BSD-3-Clause.txt) |
+| [GTSAM example data](https://github.com/borglab/gtsam/tree/develop/examples/Data) | BSD-3-Clause | The seven QPS files in `testdata/maros_meszaros/`, unmodified | [Full text](testdata/maros_meszaros/LICENSE.BSD), [sources](testdata/maros_meszaros/SOURCE.md) |
+| [NumPy 2.2.6](https://github.com/numpy/numpy/tree/v2.2.6), [SciPy 1.15.3](https://github.com/scipy/scipy/tree/v1.15.3) | BSD-3-Clause | Synthetic inputs and independent checks. Neither is distributed here | [Details](THIRD_PARTY_LICENSES/Python-Verification-Tools.md) |
+| [MoonBit core](https://github.com/moonbitlang/core), [`moonbitlang/x` 0.5.10](https://mooncakes.io/docs/moonbitlang/x) | [Apache-2.0](https://github.com/moonbitlang/core/blob/main/LICENSE) | Run-time dependencies | – |

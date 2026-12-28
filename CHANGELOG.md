@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - Every documented command now works as the first one on a fresh clone: the quick start includes `moon update`, and commands no longer pass `--frozen`, which fails until the dependencies have been installed.
+- The README lists every third-party project in one table, with its link, license, and what it is used for.
 
 ## [0.1.2] - 2026-12-22
 

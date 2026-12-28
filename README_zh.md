@@ -187,6 +187,15 @@ python tools/fuzz_osqp.py --seed 1 --target js
 
 mooncakes 上另有几个优化包，取向不同。`niceworkkiimm-ai/moon_osqp` 和 `NingMeiWang/moonqp` 独立实现了同一种 ADMM 方法，并增加了非线性 SQP、建模层或现成的应用模型。`moonbitstack/moonopt` 汇集多类优化算法，`Freon793/moonopt` 求解线性和整数规划。本项目逐句移植 OSQP 原版，同样的输入得到与 OSQP 1.1.3 逐位相同的结果，连迭代次数也一致，因此可以直接与 Python、R 或 C 的结果互相核对，OSQP 的文档和调参经验同样适用。
 
-核心参考 Stellato 等（2020）的 OSQP 论文、OSQP 1.x 和 QDLDL。项目使用 [Apache-2.0](LICENSE)，并保留 [NOTICE](NOTICE) 和[第三方许可](THIRD_PARTY_LICENSES)。详见[文献和实现来源](README.md#references)。
+核心参考 Stellato 等（2020）的 OSQP 论文，详见[文献和实现来源](README.md#references)。项目使用 [Apache-2.0](LICENSE)。
 
-七份 GTSAM 基准数据随附[完整 BSD-3-Clause 声明](testdata/maros_meszaros/LICENSE.BSD)，[数据来源与最优值](testdata/maros_meszaros/SOURCE.md)列明了适用文件。
+## 第三方代码与数据
+
+| 项目 | 许可证 | 用途 | 本仓库中的声明 |
+|---|---|---|---|
+| [OSQP v1.0.0](https://github.com/osqp/osqp/tree/v1.0.0)、[OSQP Python 1.1.3](https://pypi.org/project/osqp/1.1.3/) | [Apache-2.0](https://github.com/osqp/osqp/blob/v1.0.0/LICENSE) | 移植：求解器、缩放、KKT 系统、精修、数据更新和输入检查。C 版求解器还用来生成参照结果 | [NOTICE](NOTICE)、[LICENSE](LICENSE) |
+| [QDLDL v0.1.8](https://github.com/osqp/qdldl/tree/v0.1.8) | [Apache-2.0](https://github.com/osqp/qdldl/blob/v0.1.8/LICENSE) | 移植：`qdldl/` | [NOTICE](NOTICE)、[LICENSE](LICENSE) |
+| [AMD (SuiteSparse)](https://github.com/DrTimothyAldenDavis/SuiteSparse) | BSD-3-Clause | 移植：`amd/` | [全文](THIRD_PARTY_LICENSES/AMD-BSD-3-Clause.txt) |
+| [GTSAM example data](https://github.com/borglab/gtsam/tree/develop/examples/Data) | BSD-3-Clause | `testdata/maros_meszaros/` 中的 7 个 QPS 文件，未改动 | [全文](testdata/maros_meszaros/LICENSE.BSD)、[来源与最优值](testdata/maros_meszaros/SOURCE.md) |
+| [NumPy 2.2.6](https://github.com/numpy/numpy/tree/v2.2.6)、[SciPy 1.15.3](https://github.com/scipy/scipy/tree/v1.15.3) | BSD-3-Clause | 生成合成数据、独立核对，仓库不附带其代码 | [说明](THIRD_PARTY_LICENSES/Python-Verification-Tools.md) |
+| [MoonBit core](https://github.com/moonbitlang/core)、[`moonbitlang/x` 0.5.10](https://mooncakes.io/docs/moonbitlang/x) | [Apache-2.0](https://github.com/moonbitlang/core/blob/main/LICENSE) | 运行时依赖 | – |
